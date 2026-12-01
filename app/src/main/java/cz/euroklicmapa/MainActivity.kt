@@ -17,6 +17,10 @@ import androidx.compose.runtime.remember
 import cz.euroklicmapa.data.prefs.AppMode
 import cz.euroklicmapa.data.prefs.AppModePrefs
 import cz.euroklicmapa.odjezdy.OdjezdyRoot
+import cz.euroklicmapa.rideguide.RideGuide
+import cz.euroklicmapa.rideguide.RideGuideHost
+import cz.euroklicmapa.rideguide.RideGuideService
+import androidx.compose.foundation.layout.Box
 import cz.euroklicmapa.ui.screens.MainScreen
 import cz.euroklicmapa.ui.theme.EuroklicTheme
 
@@ -49,7 +53,10 @@ class MainActivity : ComponentActivity() {
             }
             val appMode by remember { AppModePrefs(applicationContext).mode }.collectAsState(initial = AppMode.EUROKLIC)
             EuroklicTheme(darkTheme = dark, variant = variant) {
-                if (appMode == AppMode.ODJEZDY) OdjezdyRoot() else MainScreen()
+                Box {
+                    if (appMode == AppMode.ODJEZDY) OdjezdyRoot() else MainScreen()
+                    RideGuideHost()
+                }
             }
         }
     }
@@ -84,6 +91,7 @@ class MainActivity : ComponentActivity() {
      * shortcut pattern above. The "nearby" notification has no extra — it just opens the app.
      */
     private fun handleNavIntent(intent: Intent?) {
+        if (intent?.getStringExtra(EXTRA_NAV) == RideGuideService.NAV_RIDE_GUIDE) RideGuide.showRunning()
         if (intent?.getStringExtra(EXTRA_NAV) == NAV_ADMIN_QUEUE) {
             (application as EuroklicApplication).requestAdminQueueNav()
         }

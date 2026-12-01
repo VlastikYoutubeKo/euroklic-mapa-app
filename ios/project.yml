@@ -45,6 +45,8 @@ targets:
         CFBundleDisplayName: $(EK_DISPLAY_NAME)
         CFBundleLocalizations: [en, cs]
         UILaunchScreen: {}
+        # Jen pro průvodce během jízdy: poloha na pozadí běží po jeho spuštění (stačí „Při používání aplikace“).
+        UIBackgroundModes: [location]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -54,8 +56,9 @@ targets:
             CFBundleURLSchemes:
               - $(EK_URL_SCHEME)
         NSLocationWhenInUseUsageDescription: >-
-          We use your location only to sort places by distance and to center the
-          map on you. It is never sent anywhere outside the app.
+          Your location sorts places by distance and centers the map. It is sent only to look up
+          places, stops and connections near you. The ride guide, only while you run it, also uses it
+          in the background, on your phone, to warn you before your stop.
         NSPhotoLibraryAddUsageDescription: >-
           Your device's photo will be attached to the new place you submit for approval.
         NSCameraUsageDescription: >-

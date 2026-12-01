@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,7 @@ import cz.euroklicmapa.odjezdy.JourneyClock
 import cz.euroklicmapa.odjezdy.JourneyLeg
 import cz.euroklicmapa.odjezdy.ODError
 import cz.euroklicmapa.odjezdy.journeyGuide
+import cz.euroklicmapa.rideguide.RideGuide
 import cz.euroklicmapa.odjezdy.mapyWalkingUrl
 import cz.euroklicmapa.odjezdy.sharedJourneyApi
 import cz.euroklicmapa.ui.theme.EuroklicTheme
@@ -142,7 +145,7 @@ fun JourneySheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                is JourneyState.Loaded -> s.journeys.forEach { JourneyCard(it) }
+                is JourneyState.Loaded -> s.journeys.forEach { JourneyCard(it, targetName.orEmpty()) }
                 is JourneyState.Message -> InfoBox {
                     Text(s.text, style = MaterialTheme.typography.bodyMedium)
                     if (s.canRetry) TextButton(onClick = { attempt++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("Zkusit znovu")) }
@@ -176,7 +179,7 @@ private fun InfoBox(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun JourneyCard(journey: Journey) {
+private fun JourneyCard(journey: Journey, placeName: String) {
     val span = JourneyClock.span(journey.departure, journey.arrival)
     val leave = span?.let { JourneyClock.format(it.first - JourneyClock.ceilMinutes(journey.walkToStart.seconds)) }
     val arrive = span?.let {
@@ -216,6 +219,17 @@ private fun JourneyCard(journey: Journey) {
         val lastStop = rides.lastOrNull()?.to?.name
         if (journey.walkFromEnd.seconds > 0 && lastStop != null) {
             WalkRow(t("Pěšky od zastávky %s k místu", lastStop), walkDetail(journey.walkFromEnd.meters, journey.walkFromEnd.seconds))
+        }
+        if (rides.isNotEmpty()) {
+            Button(
+                onClick = { RideGuide.show(journey, placeName) },
+                shape = EuroklicTheme.shapes.pill,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = EuroklicTheme.extended.brandButton,
+                    contentColor = EuroklicTheme.extended.onBrandButton,
+                ),
+            ) { Text(t("Průvodce během jízdy")) }
         }
         var showGuide by rememberSaveable(journey.departure, journey.arrival) { mutableStateOf(false) }
         OutlinedButton(onClick = { showGuide = !showGuide }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

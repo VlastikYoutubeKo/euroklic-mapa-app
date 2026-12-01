@@ -78,6 +78,7 @@ final class JourneyModel: ObservableObject {
 struct JourneyView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = JourneyModel()
+    @EnvironmentObject private var guide: RideGuideStore
 
     let place: PlaceItem
     let origin: CLLocationCoordinate2D?
@@ -91,6 +92,16 @@ struct JourneyView: View {
                     Text(L("Cíl: \(place.name)"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    if let running = guide.journey {
+                        NavigationLink {
+                            RideGuideView(journey: running, placeName: guide.placeName)
+                        } label: {
+                            Label(L("Pokračovat v běžícím průvodci"), systemImage: "location.fill")
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.brand)
+                    }
                     content
                     disclaimer
                     fallbackLinks
@@ -226,7 +237,18 @@ private struct JourneyCard: View {
                     detail: "\(formatDistance(journey.walkFromEnd.meters)) · \(journey.walkFromEnd.seconds.routeDuration)"
                 )
             }
-            guide
+            if journey.hasRide {
+                NavigationLink {
+                    RideGuideView(journey: journey, placeName: placeName)
+                } label: {
+                    Label(L("Průvodce během jízdy"), systemImage: "location.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.brand)
+            }
+            instructions
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -234,7 +256,7 @@ private struct JourneyCard: View {
     }
 
     @ViewBuilder
-    private var guide: some View {
+    private var instructions: some View {
         Button {
             showGuide.toggle()
         } label: {

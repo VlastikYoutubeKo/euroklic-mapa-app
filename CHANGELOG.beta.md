@@ -8,6 +8,11 @@ It is published as a GitHub *pre-release* (never "latest", so stable users are n
 these files, and the iOS beta source lists it. Heading format: `## <version> — <date>`, items are `- ` bullets;
 `[Android]` / `[iOS]` prefixes work as in `CHANGELOG.md`. Keep both files in sync.
 
+## 1.7.0-beta.1 — 2026-12-01
+- New: ride guide. In a connection tap "Ride guide" and "Start the guide". The app follows your phone's location (also with the screen off) and warns you before you get off, for buses and trams with a reminder of the STOP button. It only runs between start and end, and the guide does not send your location anywhere.
+- It is a beta: please try it on real rides and do not rely on the warning alone. Location does not work underground, so in the metro the reminder follows the timetable.
+- Privacy: the texts about location are corrected (since 1.6.0 the connection search sends your location to odjezdy.online).
+
 ## 1.4.0-beta.1 — 2026-11-24
 - First beta. Betas come out before a stable release so new features can be tried early; they may contain bugs.
 - Optional anonymous usage measurement (More → off by default). It only counts which features are used, never location or personal data. Details are in PRIVACY.md.

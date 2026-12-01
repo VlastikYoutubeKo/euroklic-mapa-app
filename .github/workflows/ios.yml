@@ -83,6 +83,25 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/EuroklicMapa.app Payload/
           zip -qry EuroklicMapa.ipa Payload
 
+      # Beta only: the same beta with the STABLE bundle ID, for people with no free app slot (a free Apple ID
+      # allows 3 sideloaded apps). Installed by hand from the file, it replaces the stable app and keeps its data.
+      # Name and icon still say beta. The sideload sources keep using EuroklicMapa.ipa (the separate beta app).
+      - name: Beta over the stable app
+        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
+        run: |
+          FULL="${GITHUB_REF_NAME#v}"
+          xcodebuild -project EuroklicMapa.xcodeproj -scheme EuroklicMapa \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build-over \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            "MARKETING_VERSION=${FULL%%-*}" "EK_VERSION_NAME=$FULL" "CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER" \
+            "EK_DISPLAY_NAME=Euroklíč β" "EK_APPICON=AppIconBeta" build
+          APP=build-over/Build/Products/Release-iphoneos/EuroklicMapa.app
+          test "$(plutil -extract CFBundleIdentifier raw -o - $APP/Info.plist)" = "cz.euroklicmapa.EuroklicMapa"
+          rm -rf Payload && mkdir Payload
+          cp -R $APP Payload/
+          zip -qry EuroklicMapa-beta-pres-stabilni.ipa Payload
+
       - name: Upload .ipa
         uses: actions/upload-artifact@v4
         with:
@@ -117,6 +136,7 @@ jobs:
           files: |
             ios/EuroklicMapa.ipa
             ios/ios-build.txt
+            ios/EuroklicMapa-beta-pres-stabilni.ipa
           prerelease: ${{ steps.notes.outputs.beta == 'true' }}
           make_latest: ${{ steps.notes.outputs.beta == 'true' && 'false' || 'true' }}
           body_path: ${{ steps.notes.outputs.found == 'true' && 'RELEASE_NOTES.md' || '' }}

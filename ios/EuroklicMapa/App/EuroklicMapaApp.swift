@@ -8,16 +8,20 @@ struct EuroklicMapaApp: App {
     @StateObject private var auth = AuthSession()
     @StateObject private var update = UpdateStore()
     @StateObject private var route = RouteStore()
+    @StateObject private var rideGuide = RideGuideStore()
 
     var body: some Scene {
         WindowGroup {
             AppEntryView()
+                .safeAreaInset(edge: .top, spacing: 0) { RideGuideBanner() }
+                .fullScreenCover(isPresented: $rideGuide.presentFromBanner) { RideGuideCover() }
                 .environmentObject(places)
                 .environmentObject(location)
                 .environmentObject(favorites)
                 .environmentObject(auth)
                 .environmentObject(update)
                 .environmentObject(route)
+                .environmentObject(rideGuide)
                 .tint(Theme.tint)
                 .onAppear { Analytics.track(.appOpen) }
                 .task { await update.refreshIfDue() }

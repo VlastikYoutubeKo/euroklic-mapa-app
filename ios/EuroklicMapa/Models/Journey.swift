@@ -7,11 +7,14 @@ struct JourneyStop: Decodable, Hashable {
     let name: String
     let lat: Double?
     let lng: Double?
+    /// Plánovaný čas na zastávce (jen v seznamu zastávek úseku).
+    let time: String?
 
-    init(name: String, lat: Double? = nil, lng: Double? = nil) {
+    init(name: String, lat: Double? = nil, lng: Double? = nil, time: String? = nil) {
         self.name = name
         self.lat = lat
         self.lng = lng
+        self.time = time
     }
 
     init(from decoder: Decoder) throws {
@@ -23,11 +26,12 @@ struct JourneyStop: Decodable, Hashable {
         self.init(
             name: (try? c.decode(String.self, forKey: .name)) ?? "",
             lat: try? c.decode(Double.self, forKey: .lat),
-            lng: try? c.decode(Double.self, forKey: .lng)
+            lng: try? c.decode(Double.self, forKey: .lng),
+            time: try? c.decode(String.self, forKey: .time)
         )
     }
 
-    private enum CodingKeys: String, CodingKey { case name, lat, lng }
+    private enum CodingKeys: String, CodingKey { case name, lat, lng, time }
 }
 
 struct JourneyWalk: Decodable, Hashable {
@@ -135,6 +139,10 @@ struct Journey: Decodable, Hashable, Identifiable {
     let legs: [JourneyLeg]
 
     var id: String { "\(departure)-\(arrival)-\(legs.count)" }
+
+    var hasRide: Bool {
+        legs.contains { if case .ride = $0 { return true } else { return false } }
+    }
 
     private enum CodingKeys: String, CodingKey {
         case departure, arrival, transfers, totalSeconds, walkToStart, walkFromEnd, legs

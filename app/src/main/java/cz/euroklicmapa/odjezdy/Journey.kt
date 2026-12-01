@@ -15,7 +15,13 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /** Stop in a connection; the planner used to send walk-leg stops as a plain string, now as an object. */
-data class JourneyStop(val name: String, val lat: Double? = null, val lng: Double? = null)
+data class JourneyStop(
+    val name: String,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    /** Planned time at the stop (only in the stop list of a ride). */
+    val time: String? = null,
+)
 
 data class JourneyWalk(val meters: Double = 0.0, val seconds: Double = 0.0)
 
@@ -78,7 +84,7 @@ private fun JsonElement?.bool(): Boolean? = (this as? JsonPrimitive)?.booleanOrN
 
 private fun parseStop(e: JsonElement?): JourneyStop = when (e) {
     is JsonPrimitive -> JourneyStop(e.contentOrNull.orEmpty())
-    is JsonObject -> JourneyStop(e["name"].str().orEmpty(), e["lat"].dbl(), e["lng"].dbl())
+    is JsonObject -> JourneyStop(e["name"].str().orEmpty(), e["lat"].dbl(), e["lng"].dbl(), e["time"].str())
     else -> JourneyStop("")
 }
 

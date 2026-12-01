@@ -8,6 +8,11 @@ Vyjde jako GitHub *pre-release* (nikdy ne „latest“, takže stabilní uživat
 z těchto souborů a uvede ji i iOS beta zdroj. Nadpis sekce `## <verze> — <datum>`, položky jsou odrážky `- `;
 značky `[Android]` / `[iOS]` fungují stejně jako v `CHANGELOG.md`.
 
+## 1.7.0-beta.1 — 2026-12-01
+- Novinka: průvodce během jízdy. U spojení klepněte na „Průvodce během jízdy“ a „Spustit průvodce“. Aplikace sleduje polohu telefonu (i se zhasnutou obrazovkou) a upozorní vás před výstupem, u autobusu a tramvaje i na tlačítko STOP. Běží jen od spuštění do ukončení a polohu z průvodce nikam neposílá.
+- Je to beta: vyzkoušejte ji prosím na skutečných jízdách a nespoléhejte jen na upozornění. Pod zemí poloha nefunguje, v metru proto připomínka vychází z jízdního řádu.
+- Soukromí: opravené texty o poloze (od 1.6.0 hledání spojení posílá vaši polohu na odjezdy.online).
+
 ## 1.4.0-beta.1 — 2026-11-24
 - První beta. Bety vychází před stabilní verzí, aby šly nové funkce vyzkoušet dřív; můžou obsahovat chyby.
 - Dobrovolné anonymní měření používání (Více, ve výchozím stavu vypnuté). Počítá jen, které funkce se používají, nikdy polohu ani osobní údaje. Podrobnosti jsou v PRIVACY.md.

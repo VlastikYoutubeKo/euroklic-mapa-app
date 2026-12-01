@@ -6,8 +6,24 @@ Euroklíč Mapa je nezávislý projekt. Ve zkratce: **aplikace bez tvého souhla
 
 ## Poloha
 
-Poloha se používá jen v telefonu k seřazení míst podle vzdálenosti a k vycentrování mapy. Nikam se neodesílá.
-Aplikace funguje i bez povolené polohy.
+Poloha slouží k seřazení míst podle vzdálenosti a k vycentrování mapy. Aplikace funguje i bez povolené polohy.
+Souřadnice se z telefonu posílají jen k vyhledání toho, co si zobrazíš v okolí:
+
+- **seznam míst:** poslední známá poloha jde na `euroklic.odjezdy.online`, aby poslal místa v okolí (do 500 km);
+- **Odjezdy a widget:** poloha nebo střed mapy jde na `app.odjezdy.online`, aby poslal zastávky, vozidla a odjezdy v okolí;
+- **Spojení MHD:** když ho otevřeš, jde na `app.odjezdy.online` tvoje poloha a souřadnice cíle;
+- **odkazy do map** (Navigovat, Mapy.com): po klepnutí dostane souřadnice mapová aplikace nebo web, který se otevře.
+
+Požadavky jdou bez účtu a bez ID zařízení (server jako každý web vidí IP adresu).
+
+## Průvodce během jízdy
+
+Průvodce sleduje polohu **jen po klepnutí na „Spustit průvodce“** a jen do jeho ukončení (nejdéle 3 hodiny, po
+poslední jízdě se sledování vypne samo), i se zhasnutou obrazovkou. **Poloha z průvodce se nikam neposílá**,
+vyhodnocuje se v telefonu a neukládá se. Oprávnění k poloze „vždy“ aplikace nežádá: na iPhonu stačí „při používání
+aplikace“ (systém ukazuje indikátor polohy), na Androidu běží služba na popředí se stálým oznámením.
+Upozornění na výstup jsou místní oznámení. Kód: `Models/RideTracker.swift`, `Services/RideGuideStore.swift`
+(iOS) a `rideguide/` (Android).
 
 ## Dobrovolné anonymní měření
 

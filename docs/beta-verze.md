@@ -28,7 +28,12 @@ jsou v `ios/project.yml`):
 | Ikona | `AppIcon` | `AppIconBeta` (oranžový pruh BETA) |
 | URL schéma | `euroklicmapa` | `euroklicmapa-beta` |
 
-Obě verze tak můžou být nainstalované zároveň a beta nikdy nepřepíše stabilní. Přihlášení funguje v obou:
+**Bez volného místa** (bezplatné Apple ID dovolí 3 sideloadované appky): u bety je v release i
+`EuroklicMapa-beta-pres-stabilni.ipa` se stejným bundle ID jako stabilní verze. Instaluje se ručně ze souboru
+**přes stabilní appku** (název a ikona se změní na beta, data zůstanou). Zpátky se vrací instalací stabilního IPA;
+před přechodem je rozumné data exportovat (Více → Přenos dat).
+
+Samostatná beta a stabilní verze tak můžou být nainstalované zároveň a beta nikdy nepřepíše stabilní. Přihlášení funguje v obou:
 callback `euroklicmapa://auth-callback` zachytí přímo `ASWebAuthenticationSession`, systém ho nesměruje.
 
 Data se nesdílí (každá appka má vlastní úložiště). Přenáší se ručně: **Více → Přenos dat → Exportovat data do
