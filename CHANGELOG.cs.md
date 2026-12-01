@@ -7,6 +7,10 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.0 — 2026-12-01
+- Nově, zkušebně: průvodce během jízdy. U spojení klepněte na „Průvodce během jízdy“ a „Spustit průvodce“. Aplikace pak sleduje polohu telefonu (i se zhasnutou obrazovkou) a upozorní vás před výstupem. U autobusu, tramvaje a trolejbusu připomene tlačítko STOP po odjezdu ze zastávky před vaší. V metru, kde poloha nefunguje, vychází připomínka z jízdního řádu a je jen odhad. Průvodce běží jen od spuštění do ukončení a polohu nikam neposílá. Nespoléhejte prosím jen na upozornění a sledujte hlášení ve vozidle.
+- Opravené texty o soukromí: od 1.6.0 aplikace posílá vaši polohu na odjezdy.online, aby našla spojení, zastávky a odjezdy ve vašem okolí. Text u oprávnění k poloze i zásady soukromí to teď říkají.
+
 ## 1.6.1 — 2026-11-27
 - Spojení MHD: nové pokyny krok za krokem v obyčejných větách (pěšky k zastávce, do které linky a kdy nastoupit, kde vystoupit). U autobusu, tramvaje a trolejbusu připomenou tlačítko STOP u zastávky na znamení. Když plánovač zná aktuální zpoždění, ukáže se.
 - Odjezdy: server měl u části zastávek cizí název. Aplikace jednou zkontroluje názvy oblíbených zastávek a opraví je.
