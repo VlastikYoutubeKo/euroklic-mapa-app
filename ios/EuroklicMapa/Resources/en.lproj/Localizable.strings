@@ -543,3 +543,7 @@
 "Blížíte se k zastávce %@" = "You are getting close to %@";
 "Připravte se na výstup. Je-li zastávka na znamení, stiskněte tlačítko STOP." = "Get ready to get off. If it is a request stop, press the STOP button.";
 "Připravte se na výstup." = "Get ready to get off.";
+"Hlasová upozornění" = "Voice alerts";
+"Upozornění řekne nahlas jako navigace, ztlumí hudbu a ozve se i se zhasnutou obrazovkou. Hlas jde vypnout." = "Warnings are spoken aloud like in a navigation app, music is lowered, and it works with the screen off. You can turn the voice off.";
+"Nejdřív dojděte pěšky na zastávku %@ (%@ · %@)." = "First walk to the stop %@ (%@ · %@).";
+"Další zastávka: %@ · zbývá %@" = "Next stop: %@ · %@ left";

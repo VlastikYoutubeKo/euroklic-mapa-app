@@ -39,6 +39,7 @@ class RideGuideService : Service() {
     private var reminderIndex = -1
     private var reminder: Runnable? = null
     private val timeout = Runnable { finish() }
+    private var voice: RideVoice? = null
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -130,6 +131,8 @@ class RideGuideService : Service() {
     }
 
     override fun onDestroy() {
+        voice?.shutdown()
+        voice = null
         stopFollowing()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -137,6 +140,9 @@ class RideGuideService : Service() {
 
     private fun show(alerts: List<RideAlert>) {
         val alert = alerts.lastOrNull() ?: return
+        if (RideVoicePrefs.enabled(this)) {
+            (voice ?: RideVoice(this).also { voice = it }).speak("${alert.title}. ${alert.body}")
+        }
         notify(
             ALERT_ID,
             NotificationCompat.Builder(this, CHANNEL_ALERT)
@@ -170,7 +176,15 @@ class RideGuideService : Service() {
             state.prepared -> t("Blíží se váš výstup: %s", ride.to.name)
             else -> t("Jedete linkou %s", ride.lineLabel)
         }
-        val text = if (ride != null) t("Vystoupíte na zastávce %s.", ride.to.name) else state?.placeName.orEmpty()
+        val text = when {
+            ride == null -> state?.placeName.orEmpty()
+            state.phase == RidePhase.WAITING ->
+                t("Linka %s směr %s, odjezd %s.", ride.lineLabel, ride.headsign, cz.euroklicmapa.odjezdy.JourneyClock.display(ride.departure))
+            state.prepared -> exitAdvice(ride)
+            state.canTrack && state.nextStopName != null ->
+                t("Další zastávka: %s · zbývá %s", state.nextStopName, state.stopsLeft.toString())
+            else -> t("Vystoupíte na zastávce %s.", ride.to.name)
+        }
         return NotificationCompat.Builder(this, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)

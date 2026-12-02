@@ -80,6 +80,19 @@ class JourneyParserTest {
         assertNull(repairedFavorite(stored, listOf(ODStop("CIS-2", "Na Smetance", 50.08, 14.43))))
     }
 
+    @Test fun transferWalkIsFoundAndSameStopSkipped() {
+        val body = """{"journeys":[{"departure":"4:01","arrival":"4:27","legs":[
+            {"kind":"ride","line":"Sp 1941","mode":"train","from":{"name":"Bílina"},"to":{"name":"Teplice v Čechách"},"departure":"4:01","arrival":"4:16"},
+            {"kind":"walk","from":{"name":"Teplice v Čechách"},"to":{"name":"Teplice, Hlavní nádraží"},"seconds":60},
+            {"kind":"ride","line":"582804","lineLabel":"804","mode":"bus","from":{"name":"Teplice, Hlavní nádraží"},"to":{"name":"B"},"departure":"4:25","arrival":"4:27"},
+            {"kind":"walk","from":{"name":"B"},"to":{"name":"B"},"seconds":30},
+            {"kind":"ride","line":"9","from":{"name":"B"},"to":{"name":"C"},"departure":"4:30","arrival":"4:35"}]}]}"""
+        val journey = parseJourneyResponse(body).journeys.single()
+        assertNull(journey.transferWalkBefore(0))
+        assertEquals("Teplice, Hlavní nádraží", journey.transferWalkBefore(1)?.to?.name)
+        assertNull(journey.transferWalkBefore(2))
+    }
+
     @Test fun mapyWalkingUrl() {
         val url = mapyWalkingUrl(50.0, 14.0, 50.1, 14.1)
         assertTrue(url.startsWith("https://mapy.com/fnc/v1/route?"))

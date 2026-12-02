@@ -6,5 +6,6 @@ struct EuroklicWidgetsBundle: WidgetBundle {
     var body: some Widget {
         NearestToiletWidget()
         DeparturesWidget()
+        RideActivityWidget()
     }
 }

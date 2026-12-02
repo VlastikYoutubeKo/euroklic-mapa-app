@@ -46,7 +46,8 @@ targets:
         CFBundleLocalizations: [en, cs]
         UILaunchScreen: {}
         # Jen pro průvodce během jízdy: poloha na pozadí běží po jeho spuštění (stačí „Při používání aplikace“).
-        UIBackgroundModes: [location]
+        UIBackgroundModes: [location, audio]
+        NSSupportsLiveActivities: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -81,6 +82,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(EK_BUNDLE_ID).Widgets
     sources:
       - EuroklicWidgets
+      # Jen atributy živé aktivity (sdílí je appka i rozšíření).
+      - path: EuroklicMapa/Models/RideActivityAttributes.swift
     info:
       path: EuroklicWidgets/Info.plist
       properties:

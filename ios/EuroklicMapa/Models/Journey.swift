@@ -140,6 +140,23 @@ struct Journey: Decodable, Hashable, Identifiable {
 
     var id: String { "\(departure)-\(arrival)-\(legs.count)" }
 
+    /// Pěší přestup těsně před úsekem jízdy číslo `index` (od 0), pokud něco říká (ne „Muzeum → Muzeum“, ~1 min).
+    func transferWalk(beforeRide index: Int) -> JourneyTransferWalk? {
+        var rideNumber = -1
+        var pending: JourneyTransferWalk?
+        for leg in legs {
+            switch leg {
+            case .ride:
+                rideNumber += 1
+                if rideNumber == index { return pending }
+                pending = nil
+            case .walk(let walk):
+                pending = (walk.from.name == walk.to.name && walk.seconds <= 90) ? nil : walk
+            }
+        }
+        return nil
+    }
+
     var hasRide: Bool {
         legs.contains { if case .ride = $0 { return true } else { return false } }
     }

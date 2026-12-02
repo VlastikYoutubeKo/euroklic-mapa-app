@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.euroklicmapa.odjezdy.JourneyClock
 import cz.euroklicmapa.odjezdy.JourneyLeg
+import cz.euroklicmapa.odjezdy.transferWalkBefore
 import cz.euroklicmapa.ui.theme.EuroklicTheme
 import cz.euroklicmapa.ui.theme.contrastBorder
 import cz.euroklicmapa.util.formatDistance
@@ -130,6 +132,8 @@ private fun Intro(request: RideGuideScreenRequest, otherRunning: Boolean) {
         Text(t("Polohu sleduje jen po spuštění a do ukončení, i se zhasnutou obrazovkou. Z telefonu ji nikam neposílá."), style = MaterialTheme.typography.bodyMedium)
         Text(t("Na výstup upozorní oznámením. Povolte je, až se aplikace zeptá."), style = MaterialTheme.typography.bodyMedium)
         Text(t("Je to jen pomůcka. Poloha bývá nepřesná a pod zemí nefunguje, upozornění může přijít pozdě nebo vůbec. Sledujte i hlášení ve vozidle."), style = MaterialTheme.typography.bodyMedium)
+        Text(t("Upozornění řekne nahlas jako navigace, ztlumí hudbu a ozve se i se zhasnutou obrazovkou. Hlas jde vypnout."), style = MaterialTheme.typography.bodyMedium)
+        VoiceSwitch()
         Text(t("Některé telefony aplikace na pozadí uspávají. Pro jistotu nechte aplikaci v nastavení baterie bez omezení."), style = MaterialTheme.typography.bodyMedium)
     }
     if (otherRunning) {
@@ -182,6 +186,7 @@ private fun Running(state: RideGuideState) {
         if (state.phase == RidePhase.WAITING) MainButton(t("Jsem ve vozidle")) { RideGuideService.boarded(context) }
         else MainButton(t("Jsem venku, další krok")) { RideGuideService.exited(context) }
     }
+    VoiceSwitch()
     OutlinedButton(
         onClick = {
             RideGuideService.stop(context)
@@ -213,6 +218,7 @@ private fun RidePanel(state: RideGuideState, ride: JourneyLeg.Ride) {
         )
         when (state.phase) {
             RidePhase.WAITING -> {
+                approachText(state, ride)?.let { Text(it, fontWeight = FontWeight.SemiBold) }
                 Text(t("Linka %s směr %s, odjezd %s.", ride.lineLabel, ride.headsign, JourneyClock.display(ride.departure)))
                 Text(t("Vystoupíte na zastávce %s.", ride.to.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -236,4 +242,32 @@ private fun RidePanel(state: RideGuideState, ride: JourneyLeg.Ride) {
             Text(t("V metru poloha obvykle nefunguje. Připomínka přijde podle jízdního řádu a je jen odhad."), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun VoiceSwitch() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(RideVoicePrefs.enabled(context)) }
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(t("Hlasová upozornění"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = {
+            on = it
+            RideVoicePrefs.set(context, it)
+        })
+    }
+}
+
+/** Walk before boarding: to the first stop, or the transfer between stops. */
+private fun approachText(state: RideGuideState, ride: JourneyLeg.Ride): String? {
+    if (state.rideIndex == 0) {
+        val walk = state.journey.walkToStart
+        if (walk.seconds <= 0) return null
+        return t("Nejdřív dojděte pěšky na zastávku %s (%s · %s).", ride.from.name, formatDistance(walk.meters), "~${JourneyClock.ceilMinutes(walk.seconds)} min")
+    }
+    val walk = state.journey.transferWalkBefore(state.rideIndex) ?: return null
+    return t("Přejděte pěšky na zastávku %s (%s).", ride.from.name, "~${JourneyClock.ceilMinutes(walk.seconds)} min")
 }

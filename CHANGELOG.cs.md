@@ -7,6 +7,12 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.1 — 2026-12-02
+- Průvodce během jízdy: upozornění se teď říkají i nahlas jako v navigaci (hudba se na chvíli ztlumí, funguje i se zhasnutou obrazovkou). Hlas jde v průvodci vypnout.
+- Průvodce [iOS]: živá aktivita na zamčené obrazovce a v Dynamic Island ukazuje linku, další zastávku a kdy se blíží váš výstup.
+- Průvodce: před nástupem řekne, že máte dojít na zastávku, a při přestupu, že máte přejít na další zastávku. Dřív ukázal jen „Nastupte na zastávce …“.
+- Průvodce [Android]: stálé oznámení ukazuje další zastávku a kolik jich zbývá.
+
 ## 1.7.0 — 2026-12-01
 - Nově, zkušebně: průvodce během jízdy. U spojení klepněte na „Průvodce během jízdy“ a „Spustit průvodce“. Aplikace pak sleduje polohu telefonu (i se zhasnutou obrazovkou) a upozorní vás před výstupem. U autobusu, tramvaje a trolejbusu připomene tlačítko STOP po odjezdu ze zastávky před vaší. V metru, kde poloha nefunguje, vychází připomínka z jízdního řádu a je jen odhad. Průvodce běží jen od spuštění do ukončení a polohu nikam neposílá. Nespoléhejte prosím jen na upozornění a sledujte hlášení ve vozidle.
 - Opravené texty o soukromí: od 1.6.0 aplikace posílá vaši polohu na odjezdy.online, aby našla spojení, zastávky a odjezdy ve vašem okolí. Text u oprávnění k poloze i zásady soukromí to teď říkají.

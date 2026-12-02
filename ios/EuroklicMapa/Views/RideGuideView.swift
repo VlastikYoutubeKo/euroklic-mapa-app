@@ -9,7 +9,15 @@ struct RideGuideView: View {
     let journey: Journey
     let placeName: String
 
+    @State private var voice = RideSpeaker.isEnabled
+
     private var isRunningThis: Bool { guide.journey == journey }
+
+    private var voiceSwitch: some View {
+        Toggle(L("Hlasová upozornění"), isOn: $voice)
+            .onChange(of: voice) { _, value in RideSpeaker.isEnabled = value }
+            .frame(minHeight: 44)
+    }
 
     var body: some View {
         ScrollView {
@@ -41,6 +49,8 @@ struct RideGuideView: View {
                     .font(.body)
                 point("location.fill", L("Polohu sleduje jen po spuštění a do ukončení, i se zhasnutou obrazovkou. Z telefonu ji nikam neposílá."))
                 point("bell.fill", L("Na výstup upozorní oznámením. Povolte je, až se aplikace zeptá."))
+                point("speaker.wave.2.fill", L("Upozornění řekne nahlas jako navigace, ztlumí hudbu a ozve se i se zhasnutou obrazovkou. Hlas jde vypnout."))
+                voiceSwitch
                 point("exclamationmark.triangle.fill", L("Je to jen pomůcka. Poloha bývá nepřesná a pod zemí nefunguje, upozornění může přijít pozdě nebo vůbec. Sledujte i hlášení ve vozidle."))
             }
             if guide.isActive {
@@ -84,6 +94,7 @@ struct RideGuideView: View {
                     Text(L("Sledování polohy je už vypnuté.")).font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            voiceSwitch
             Button(role: .destructive) {
                 guide.stop()
                 dismiss()
@@ -131,6 +142,9 @@ struct RideGuideView: View {
                 .accessibilityAddTraits(.updatesFrequently)
             switch phase {
             case .waiting:
+                if let approach = approachText(for: ride) {
+                    Text(approach).font(.body.weight(.semibold))
+                }
                 Text(L("Linka \(ride.lineLabel) směr \(ride.headsign), odjezd \(JourneyClock.display(ride.departure))."))
                     .font(.body)
                 Text(L("Vystoupíte na zastávce \(ride.to.name)."))
@@ -182,6 +196,18 @@ struct RideGuideView: View {
             .buttonStyle(.borderedProminent)
             .tint(Theme.brand)
         }
+    }
+
+    /// Cesta pěšky před nástupem: k první zastávce, nebo přestup mezi zastávkami.
+    private func approachText(for ride: JourneyRide) -> String? {
+        guard let journey = guide.journey else { return nil }
+        if guide.rideIndex == 0 {
+            let walk = journey.walkToStart
+            guard walk.seconds > 0 else { return nil }
+            return L("Nejdřív dojděte pěšky na zastávku \(ride.from.name) (\(formatDistance(walk.meters)) · \(walk.seconds.routeDuration)).")
+        }
+        guard let walk = journey.transferWalk(beforeRide: guide.rideIndex) else { return nil }
+        return L("Přejděte pěšky na zastávku \(ride.from.name) (\(walk.seconds.routeDuration)).")
     }
 
     private func headline(_ ride: JourneyRide, tracker: RideTracker?) -> String {

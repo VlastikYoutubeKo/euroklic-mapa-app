@@ -9,6 +9,12 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 1.7.1 — 2026-12-02
+- Ride guide: the warnings are now also spoken aloud like in a navigation app (music is lowered for a moment, it works with the screen off). You can turn the voice off in the guide.
+- Ride guide [iOS]: a Live Activity on the lock screen and in the Dynamic Island shows the line, the next stop and when your stop is coming.
+- Ride guide: before boarding it tells you to walk to the stop, and at a transfer to walk to the next stop. Until now it showed only "Board at ...".
+- Ride guide [Android]: the ongoing notification shows the next stop and how many are left.
+
 ## 1.7.0 — 2026-12-01
 - New, experimental: ride guide. In a connection tap "Ride guide" and "Start the guide". The app then follows your phone's location (also with the screen off) and warns you before you get off. For buses, trams and trolleybuses it reminds you of the STOP button after you leave the stop before yours. In the metro, where location does not work, the reminder follows the timetable and is only an estimate. The guide runs only between start and end and does not send your location anywhere. Please do not rely on the warning alone and follow the announcements in the vehicle.
 - Privacy texts corrected: since 1.6.0 the app sends your location to odjezdy.online to look up connections, stops and departures near you. The text of the location permission and the privacy notes now say so.

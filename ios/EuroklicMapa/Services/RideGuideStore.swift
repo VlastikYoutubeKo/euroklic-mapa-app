@@ -1,3 +1,4 @@
+import ActivityKit
 import CoreLocation
 import Foundation
 import UIKit
@@ -28,6 +29,8 @@ final class RideGuideStore: NSObject, ObservableObject {
     private var manager: CLLocationManager?
     private var stopTimer: Task<Void, Never>?
     private let center = UNUserNotificationCenter.current()
+    let speaker = RideSpeaker()
+    var activity: Activity<RideActivityAttributes>?
     /// Pojistka: po třech hodinách se sledování samo vypne.
     private static let maxDuration: UInt64 = 3 * 60 * 60
 
@@ -70,6 +73,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         manager.startUpdatingLocation()
 
         prepareTracker()
+        startActivity()
         stopTimer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.maxDuration * 1_000_000_000)
             if !Task.isCancelled { self?.stop() }
@@ -84,6 +88,8 @@ final class RideGuideStore: NSObject, ObservableObject {
         stopTimer?.cancel()
         stopTimer = nil
         cancelReminder()
+        speaker.stop()
+        endActivity()
         journey = nil
         rides = []
         tracker = nil
@@ -101,6 +107,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         let events = tracker.board()
         self.tracker = tracker
         handle(events)
+        updateActivity()
     }
 
     /// Ručně: „Vystoupil(a) jsem“ – další úsek (funguje i bez GPS).
@@ -109,6 +116,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         cancelReminder()
         rideIndex += 1
         prepareTracker()
+        updateActivity()
     }
 
     /// Čas „HH:MM“ (i ≥ 24 h) jako datum vzhledem ke dni spuštění.
@@ -195,9 +203,11 @@ final class RideGuideStore: NSObject, ObservableObject {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        // Když mluví hlas, oznámení mlčí (jinak by se zvuky překrývaly).
+        content.sound = RideSpeaker.isEnabled ? nil : .default
         content.interruptionLevel = .active
         center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        speaker.speak("\(title). \(body)")
         if UIApplication.shared.applicationState == .active {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
             UIAccessibility.post(notification: .announcement, argument: "\(title). \(body)")
@@ -213,6 +223,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         let events = tracker.update(location, now: Date())
         self.tracker = tracker
         handle(events)
+        updateActivity()
         // Po příjezdu na výstupní zastávku s přestupem jdeme na další úsek, až se od ní vzdálíme.
         if tracker.phase == .arrived, rideIndex + 1 < rides.count,
            let exit = tracker.stops.last?.location, location.distance(from: exit) > 60 {
@@ -247,5 +258,65 @@ extension RideGuideStore: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
+    }
+}
+
+// MARK: - Živá aktivita (zamčená obrazovka, Dynamic Island)
+
+extension RideGuideStore {
+    func activityState() -> RideActivityAttributes.ContentState {
+        guard let ride = currentRide else {
+            return .init(title: L("Dojděte pěšky k cíli"), detail: placeName, lineLabel: "", mode: nil, urgent: false)
+        }
+        let phase = tracker?.phase ?? .waiting
+        switch phase {
+        case .waiting:
+            return .init(
+                title: L("Nastupte na zastávce \(ride.from.name)"),
+                detail: L("Linka \(ride.lineLabel) směr \(ride.headsign), odjezd \(JourneyClock.display(ride.departure))."),
+                lineLabel: ride.lineLabel, mode: ride.mode, urgent: false
+            )
+        case .riding:
+            if tracker?.prepared == true {
+                return .init(
+                    title: L("Blíží se váš výstup: \(ride.to.name)"),
+                    detail: Self.exitAdvice(for: ride),
+                    lineLabel: ride.lineLabel, mode: ride.mode, urgent: true
+                )
+            }
+            let detail: String
+            if let tracker, tracker.canTrack, let next = tracker.nextStopName {
+                detail = L("Další zastávka: \(next) · zbývá \(String(tracker.stopsLeft))")
+            } else {
+                detail = L("Vystoupíte na zastávce \(ride.to.name).")
+            }
+            return .init(title: L("Jedete linkou \(ride.lineLabel)"), detail: detail, lineLabel: ride.lineLabel, mode: ride.mode, urgent: false)
+        case .arrived:
+            return .init(
+                title: L("Jste na zastávce \(ride.to.name)"), detail: L("Vystupte tady."),
+                lineLabel: ride.lineLabel, mode: ride.mode, urgent: true
+            )
+        }
+    }
+
+    func startActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, activity == nil else { return }
+        activity = try? Activity.request(
+            attributes: RideActivityAttributes(destination: placeName),
+            content: ActivityContent(state: activityState(), staleDate: nil),
+            pushType: nil
+        )
+    }
+
+    func updateActivity() {
+        guard let activity else { return }
+        let state = activityState()
+        Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
+    }
+
+    func endActivity() {
+        let current = activity
+        activity = nil
+        Task { await current?.end(nil, dismissalPolicy: .immediate) }
     }
 }

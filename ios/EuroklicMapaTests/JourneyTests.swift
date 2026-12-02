@@ -109,3 +109,28 @@ final class JourneyGuideTests: XCTestCase {
         XCTAssertNil(ODFavoritesStore.repaired(stored, candidates: [other]))
     }
 }
+
+final class TransferWalkTests: XCTestCase {
+    func testTransferWalkBeforeSecondRide() throws {
+        let json = """
+        {"journeys":[{"departure":"4:01","arrival":"4:27","legs":[
+        {"kind":"ride","line":"Sp 1941","mode":"train","from":{"name":"Bílina"},"to":{"name":"Teplice v Čechách"},"departure":"4:01","arrival":"4:16"},
+        {"kind":"walk","from":{"name":"Teplice v Čechách"},"to":{"name":"Teplice, Hlavní nádraží"},"seconds":60},
+        {"kind":"ride","line":"582804","lineLabel":"804","mode":"bus","from":{"name":"Teplice, Hlavní nádraží"},"to":{"name":"Teplice, Benešovo náměstí"},"departure":"4:25","arrival":"4:27"}]}]}
+        """
+        let journey = try XCTUnwrap(JourneyResult.decode(Data(json.utf8)).journeys.first)
+        XCTAssertNil(journey.transferWalk(beforeRide: 0))
+        XCTAssertEqual(journey.transferWalk(beforeRide: 1)?.to.name, "Teplice, Hlavní nádraží")
+    }
+
+    func testSameStopTransferIsSkipped() throws {
+        let json = """
+        {"journeys":[{"departure":"1:00","arrival":"1:10","legs":[
+        {"kind":"ride","line":"A","from":{"name":"X"},"to":{"name":"Muzeum"},"departure":"1:00","arrival":"1:02"},
+        {"kind":"walk","from":{"name":"Muzeum"},"to":{"name":"Muzeum"},"seconds":60},
+        {"kind":"ride","line":"C","from":{"name":"Muzeum"},"to":{"name":"Y"},"departure":"1:05","arrival":"1:10"}]}]}
+        """
+        let journey = try XCTUnwrap(JourneyResult.decode(Data(json.utf8)).journeys.first)
+        XCTAssertNil(journey.transferWalk(beforeRide: 1))
+    }
+}

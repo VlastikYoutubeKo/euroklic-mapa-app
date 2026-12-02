@@ -221,3 +221,20 @@ fun journeyGuide(journey: Journey): List<String> = buildList {
     }
     if (journey.walkFromEnd.seconds > 0) add(t("Dojděte pěšky k cíli (%s).", formatDistance(journey.walkFromEnd.meters)))
 }
+
+/** The walk right before ride number [rideIndex] (from 0) when it says something (not "Muzeum -> Muzeum", ~1 min). */
+fun Journey.transferWalkBefore(rideIndex: Int): JourneyLeg.Walk? {
+    var rideNumber = -1
+    var pending: JourneyLeg.Walk? = null
+    for (leg in legs) {
+        when (leg) {
+            is JourneyLeg.Ride -> {
+                rideNumber++
+                if (rideNumber == rideIndex) return pending
+                pending = null
+            }
+            is JourneyLeg.Walk -> pending = if (leg.from.name == leg.to.name && leg.seconds <= 90) null else leg
+        }
+    }
+    return null
+}

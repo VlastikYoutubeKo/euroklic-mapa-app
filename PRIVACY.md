@@ -22,7 +22,8 @@ Průvodce sleduje polohu **jen po klepnutí na „Spustit průvodce“** a jen d
 poslední jízdě se sledování vypne samo), i se zhasnutou obrazovkou. **Poloha z průvodce se nikam neposílá**,
 vyhodnocuje se v telefonu a neukládá se. Oprávnění k poloze „vždy“ aplikace nežádá: na iPhonu stačí „při používání
 aplikace“ (systém ukazuje indikátor polohy), na Androidu běží služba na popředí se stálým oznámením.
-Upozornění na výstup jsou místní oznámení. Kód: `Models/RideTracker.swift`, `Services/RideGuideStore.swift`
+Upozornění na výstup jsou místní oznámení; nahlas je říká hlasový výstup telefonu (jde vypnout) a na iPhonu je stav
+i na zamčené obrazovce (živá aktivita). Obojí se děje jen v telefonu, nic se neposílá. Kód: `Models/RideTracker.swift`, `Services/RideGuideStore.swift`
 (iOS) a `rideguide/` (Android).
 
 ## Dobrovolné anonymní měření
