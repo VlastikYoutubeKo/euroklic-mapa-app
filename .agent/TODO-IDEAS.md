@@ -393,3 +393,14 @@ Chybí / stojí za práci:
 7. Zbytek dle diskuse s backend vlastníkem (B2 + B3 anti-spam a B8 SEO
    mají největší dlouhodobý dopad; B4/B5 on hold do domény;
    B9 čeká na zjištění z app.odjezdy.online)
+
+## Roadmap (2026-12-03): navigace v Průvodci a poloha cestujících
+
+- **Průvodce jako navigace (1.8.0):** mapa s trasou a polohou, pěší úseky po chodnících
+  (Apple `MKDirections` / Mapy.com routing), úseky MHD po skutečné trase (čeká na tvar trasy
+  z API `/api/v2/journey`, žádost předána webové session), detekce odklonu vozu s nabídkou
+  přeplánování, později hlasové odbočky pěšky.
+- **Poloha cestujících pro odjezdy.online (jen roadmapa, NEIMPLEMENTOVAT):** anonymní, dobrovolná
+  poloha z Průvodce ke zpřesnění pozic a zpoždění vozidel. Rozhodnutí uživatele 2026-12-03: zatím
+  neděláme. Podmínky z backendu: výslovný souhlas + text o soukromí, bez logování IP, jen agregáty
+  z více cestujících po přichycení na trasu, krátká retence. Signál odklonu jen s potvrzením od více lidí.
