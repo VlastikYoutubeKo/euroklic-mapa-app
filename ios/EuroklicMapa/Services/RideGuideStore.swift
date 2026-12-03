@@ -11,6 +11,8 @@ import UserNotifications
 final class RideGuideStore: NSObject, ObservableObject {
     @Published private(set) var journey: Journey?
     @Published private(set) var placeName = ""
+    /// Souřadnice cíle (pro trasu pěšky na mapě); `nil`, když ji spouštějící obrazovka nezná.
+    @Published private(set) var destination: CLLocationCoordinate2D?
     /// Index úseku jízdy v `rides`; `rides.count` = zbývá dojít pěšky k cíli.
     @Published private(set) var rideIndex = 0
     @Published private(set) var tracker: RideTracker?
@@ -37,7 +39,7 @@ final class RideGuideStore: NSObject, ObservableObject {
     var isActive: Bool { journey != nil }
     var currentRide: JourneyRide? { rideIndex < rides.count ? rides[rideIndex] : nil }
 
-    func start(journey: Journey, placeName: String, now: Date = Date()) {
+    func start(journey: Journey, placeName: String, destination: CLLocationCoordinate2D? = nil, now: Date = Date()) {
         stop()
         let rides = journey.legs.compactMap { leg -> JourneyRide? in
             if case .ride(let ride) = leg { return ride }
@@ -46,6 +48,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         guard !rides.isEmpty else { return }
         self.journey = journey
         self.placeName = placeName
+        self.destination = destination
         self.rides = rides
         startDay = Calendar.current.startOfDay(for: now)
         rideIndex = 0
@@ -91,6 +94,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         speaker.stop()
         endActivity()
         journey = nil
+        destination = nil
         rides = []
         tracker = nil
         rideIndex = 0
@@ -125,14 +129,18 @@ final class RideGuideStore: NSObject, ObservableObject {
     }
 
     static func makeTracker(for ride: JourneyRide, day: Date) -> RideTracker {
-        var stops = ride.stops.map { RideTracker.Stop(name: $0.name, latitude: $0.lat, longitude: $0.lng) }
+        var stops = ride.stops.map {
+            RideTracker.Stop(name: $0.name, latitude: $0.lat, longitude: $0.lng, scheduled: $0.time.flatMap { date(of: $0, day: day) })
+        }
         if stops.count < 2 {
-            stops = [ride.from, ride.to].map { RideTracker.Stop(name: $0.name, latitude: $0.lat, longitude: $0.lng) }
+            stops = [(ride.from, ride.departure), (ride.to, ride.arrival)].map {
+                RideTracker.Stop(name: $0.0.name, latitude: $0.0.lat, longitude: $0.0.lng, scheduled: date(of: $0.1, day: day))
+            }
         }
         let delay = ride.delaySeconds ?? 0
         let departure = (date(of: ride.departure, day: day) ?? day).addingTimeInterval(delay)
         let arrival = (date(of: ride.arrival, day: day) ?? departure).addingTimeInterval(delay)
-        return RideTracker(stops: stops, departure: departure, arrival: arrival)
+        return RideTracker(stops: stops, departure: departure, arrival: arrival, apiDelay: ride.delaySeconds)
     }
 
     private func prepareTracker() {
@@ -146,7 +154,7 @@ final class RideGuideStore: NSObject, ObservableObject {
         var tracker = Self.makeTracker(for: ride, day: startDay)
         // Bez seznamu zastávek neumíme poznat „předchozí zastávku“, dvouprvková náhrada by hlásila hned po nástupu.
         if ride.stops.count < 2, (ride.stopCount ?? 0) > 1 {
-            tracker = RideTracker(stops: [], departure: tracker.departure, arrival: tracker.arrival)
+            tracker = RideTracker(stops: [], departure: tracker.departure, arrival: tracker.arrival, apiDelay: tracker.apiDelay)
         }
         self.tracker = tracker
         scheduleTimetableReminder()
@@ -190,6 +198,31 @@ final class RideGuideStore: NSObject, ObservableObject {
             case .arrived:
                 notify(title: L("Jste na zastávce \(ride.to.name)"), body: L("Vystupte tady."))
             }
+        }
+    }
+
+    /// „Do výstupu zhruba 1,2 km · zastávek: 7 · ~11 min“ (jen za jízdy a když je poloha známá).
+    static func exitSummary(_ tracker: RideTracker, now: Date = Date()) -> String? {
+        guard tracker.phase == .riding, let meters = tracker.distanceToExit else { return nil }
+        return L("Do výstupu zhruba \(formatDistance(meters)) · zastávek: \(String(tracker.stopsLeft)) · \(tracker.secondsToExit(now: now).routeDuration)")
+    }
+
+    /// Zpoždění v běžné řeči; `nil` = zatím nic nevíme.
+    static func delayText(_ tracker: RideTracker) -> String? {
+        guard let delay = tracker.delay else { return nil }
+        let minutes = Int((abs(delay) / 60).rounded())
+        let text: String
+        if delay >= 60 {
+            text = L("Zpoždění +\(String(minutes)) min")
+        } else if delay <= -120 {
+            text = L("O \(String(minutes)) min před jízdním řádem")
+        } else {
+            text = L("Jede podle jízdního řádu")
+        }
+        switch tracker.delaySource {
+        case .position: return text + " " + L("(podle polohy)")
+        case .server: return text + " " + L("(údaj ze serveru při hledání spojení)")
+        case nil: return text
         }
     }
 
@@ -286,7 +319,10 @@ extension RideGuideStore {
             }
             let detail: String
             if let tracker, tracker.canTrack, let next = tracker.nextStopName {
-                detail = L("Další zastávka: \(next) · zbývá \(String(tracker.stopsLeft))")
+                var parts = [L("Další zastávka: \(next) · zbývá \(String(tracker.stopsLeft))")]
+                if let meters = tracker.distanceToExit { parts.append(L("do výstupu \(formatDistance(meters))")) }
+                if let delay = tracker.delay, delay >= 60 { parts.append(L("zpoždění +\(String(Int((delay / 60).rounded()))) min")) }
+                detail = parts.joined(separator: " · ")
             } else {
                 detail = L("Vystoupíte na zastávce \(ride.to.name).")
             }

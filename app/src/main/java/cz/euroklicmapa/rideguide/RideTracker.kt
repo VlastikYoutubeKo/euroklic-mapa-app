@@ -8,7 +8,8 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-data class TrackStop(val name: String, val lat: Double?, val lng: Double?)
+/** [scheduled] = time at the stop by the timetable (epoch ms, without delay), when the server sent it. */
+data class TrackStop(val name: String, val lat: Double?, val lng: Double?, val scheduled: Long? = null)
 
 data class Fix(val lat: Double, val lng: Double, val accuracy: Double)
 
@@ -39,6 +40,8 @@ class RideTracker(
     val stops: List<TrackStop>,
     val departure: Long,
     val arrival: Long,
+    /** Delay the server gave when the connection was found, ms (PID only), else null. */
+    val apiDelayMs: Long? = null,
 ) {
     var phase = RidePhase.WAITING
         private set
@@ -48,6 +51,45 @@ class RideTracker(
         private set
     var prepared = false
         private set
+
+    /** Delay measured by position (time at the stop against the timetable), ms. Works for every carrier. */
+    var observedDelayMs: Long? = null
+        private set
+    var lastFix: Fix? = null
+        private set
+
+    /** Best known delay: the one measured by position wins over the server's. */
+    val delayMs: Long? get() = observedDelayMs ?: apiDelayMs
+    val delayFromPosition: Boolean get() = observedDelayMs != null
+
+    /** Expected arrival at the exit stop (`arrival` already includes the server's delay). */
+    val expectedArrival: Long get() = arrival + (observedDelayMs ?: apiDelayMs ?: 0L) - (apiDelayMs ?: 0L)
+
+    fun secondsToExit(now: Long): Long = max((expectedArrival - now) / 1000, 0L)
+
+    /** Distance to the exit: from the fix to the next stop, then along the stops (straight between them, so approximate). */
+    val distanceToExit: Double?
+        get() {
+            if (!canTrack || phase == RidePhase.WAITING) return null
+            val base = max(reached, 0)
+            var prevLat = lastFix?.lat ?: stops[base].lat
+            var prevLng = lastFix?.lng ?: stops[base].lng
+            var total = 0.0
+            for (i in min(base + 1, stops.size - 1) until stops.size) {
+                val lat = stops[i].lat ?: continue
+                val lng = stops[i].lng ?: continue
+                if (prevLat != null && prevLng != null) total += metres(prevLat, prevLng, lat, lng)
+                prevLat = lat
+                prevLng = lng
+            }
+            return total
+        }
+
+    private fun noteReached(i: Int, now: Long) {
+        reached = i
+        val scheduled = stops.getOrNull(i)?.scheduled
+        if (i >= 1 && scheduled != null) observedDelayMs = now - scheduled
+    }
 
     val canTrack: Boolean get() = stops.size >= 2 && stops.last().lat != null && stops.last().lng != null
     val nextStopName: String? get() = stops.getOrNull(max(reached, 0) + 1)?.name
@@ -63,6 +105,7 @@ class RideTracker(
 
     fun update(fix: Fix, now: Long): List<RideEvent> {
         if (phase == RidePhase.ARRIVED || !canTrack || fix.accuracy < 0 || fix.accuracy > MAX_ACCURACY) return emptyList()
+        lastFix = fix
         val radius = max(STOP_RADIUS, fix.accuracy)
         val events = mutableListOf<RideEvent>()
 
@@ -80,7 +123,7 @@ class RideTracker(
         for (i in upper downTo from + 1) {
             val d = distance(fix, i)
             if (d != null && d <= radius) {
-                reached = i
+                noteReached(i, now)
                 break
             }
         }
@@ -91,7 +134,7 @@ class RideTracker(
         if (prepared && toExit != null && toExit <= ARRIVED_RADIUS &&
             (reached >= stops.size - 2 || now >= arrival - 180_000)
         ) {
-            reached = stops.size - 1
+            noteReached(stops.size - 1, now)
             phase = RidePhase.ARRIVED
             events += RideEvent.Arrived
         }

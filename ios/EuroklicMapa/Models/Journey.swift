@@ -54,6 +54,12 @@ struct JourneyWalk: Decodable, Hashable {
     private enum CodingKeys: String, CodingKey { case meters, seconds }
 }
 
+/// Bod trasy `[lat, lng]` z `geometry`.
+struct JourneyPoint: Hashable {
+    let lat: Double
+    let lng: Double
+}
+
 struct JourneyRide: Hashable {
     let line: String
     /// Veřejné označení linky (u JDF autobusů poslední 3 číslice), jinak jako `line`.
@@ -72,6 +78,24 @@ struct JourneyRide: Hashable {
     var delaySeconds: Double? = nil
     /// Zastávky na trase úseku (server je zatím neposílá; až bude, doplní se pokyn „po odjezdu ze zastávky…“).
     var stops: [JourneyStop] = []
+    /// Trasa úseku: `routed` = po silnici nebo kolejích (dopočítaná, ne trasa dopravce), `stops` = přímky
+    /// mezi zastávkami, `straight` = jen nástup a výstup.
+    var geometry: [JourneyPoint] = []
+    var geometrySource: String? = nil
+
+    /// Body k nakreslení: tvar trasy, jinak zastávky, jinak nástup a výstup.
+    var routePoints: [JourneyPoint] {
+        if geometry.count >= 2 { return geometry }
+        let fromStops = stops.compactMap { stop -> JourneyPoint? in
+            guard let lat = stop.lat, let lng = stop.lng else { return nil }
+            return JourneyPoint(lat: lat, lng: lng)
+        }
+        if fromStops.count >= 2 { return fromStops }
+        return [from, to].compactMap { stop in
+            guard let lat = stop.lat, let lng = stop.lng else { return nil }
+            return JourneyPoint(lat: lat, lng: lng)
+        }
+    }
 
     /// Zastávka před výstupní; `nil`, když ji ze seznamu nejde spolehlivě určit.
     var stopBeforeExit: String? {
@@ -96,7 +120,7 @@ enum JourneyLeg: Decodable, Hashable {
 
     private enum CodingKeys: String, CodingKey {
         case kind, line, lineLabel, mode, headsign, from, to, departure, arrival, stopCount, seconds
-        case agency, wheelchairAccessible, delaySeconds, stops
+        case agency, wheelchairAccessible, delaySeconds, stops, geometry, geometrySource
     }
 
     init(from decoder: Decoder) throws {
@@ -124,7 +148,11 @@ enum JourneyLeg: Decodable, Hashable {
             agency: try? c.decode(String.self, forKey: .agency),
             wheelchairAccessible: try? c.decode(Bool.self, forKey: .wheelchairAccessible),
             delaySeconds: try? c.decode(Double.self, forKey: .delaySeconds),
-            stops: (try? c.decode([JourneyStop].self, forKey: .stops)) ?? []
+            stops: (try? c.decode([JourneyStop].self, forKey: .stops)) ?? [],
+            geometry: ((try? c.decode([[Double]].self, forKey: .geometry)) ?? []).compactMap {
+                $0.count >= 2 ? JourneyPoint(lat: $0[0], lng: $0[1]) : nil
+            },
+            geometrySource: try? c.decode(String.self, forKey: .geometrySource)
         ))
     }
 }
@@ -137,6 +165,8 @@ struct Journey: Decodable, Hashable, Identifiable {
     let walkToStart: JourneyWalk
     let walkFromEnd: JourneyWalk
     let legs: [JourneyLeg]
+    /// Jízdní řády pro ten den jsou jen částečné (server posílá `incomplete`); spojení může chybět nebo být zastaralé.
+    var incomplete = false
 
     var id: String { "\(departure)-\(arrival)-\(legs.count)" }
 
@@ -206,11 +236,16 @@ struct JourneyResult {
         let journeys: [Journey]?
         let side: String?
         let error: ErrorValue?
+        let incomplete: Bool?
     }
 
     static func decode(_ data: Data) throws -> JourneyResult {
         guard let raw = try? JSONDecoder().decode(Raw.self, from: data) else { throw ODAPIError.badData }
-        return JourneyResult(journeys: raw.journeys ?? [], errorCode: raw.error?.code, side: raw.error?.side ?? raw.side)
+        var journeys = raw.journeys ?? []
+        if raw.incomplete == true {
+            for index in journeys.indices { journeys[index].incomplete = true }
+        }
+        return JourneyResult(journeys: journeys, errorCode: raw.error?.code, side: raw.error?.side ?? raw.side)
     }
 }
 

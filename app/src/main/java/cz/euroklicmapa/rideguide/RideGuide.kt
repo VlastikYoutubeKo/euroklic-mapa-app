@@ -3,6 +3,8 @@ package cz.euroklicmapa.rideguide
 import cz.euroklicmapa.odjezdy.Journey
 import cz.euroklicmapa.odjezdy.JourneyClock
 import cz.euroklicmapa.odjezdy.JourneyLeg
+import cz.euroklicmapa.odjezdy.JourneyPoint
+import cz.euroklicmapa.util.formatDistance
 import cz.euroklicmapa.util.t
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,13 +24,23 @@ data class RideGuideState(
     val stopsLeft: Int = 0,
     /** When the last usable location arrived (epoch ms). */
     val lastFix: Long? = null,
+    /** Destination for the walk on the map; null when the opening screen did not know it. */
+    val destination: JourneyPoint? = null,
+    /** Index of the last confirmed stop of the current ride, -1 = none. */
+    val reached: Int = -1,
+    val distanceToExit: Double? = null,
+    val expectedArrival: Long? = null,
+    val delayMs: Long? = null,
+    val delayFromPosition: Boolean = false,
+    /** Last usable position, for the dot on the map. */
+    val position: JourneyPoint? = null,
 ) {
     val rides: List<JourneyLeg.Ride> get() = journey.legs.filterIsInstance<JourneyLeg.Ride>()
     val currentRide: JourneyLeg.Ride? get() = rides.getOrNull(rideIndex)
 }
 
 /** Which connection the guide screen is showing: the intro for a new one, or the running guide. */
-data class RideGuideScreenRequest(val journey: Journey, val placeName: String)
+data class RideGuideScreenRequest(val journey: Journey, val placeName: String, val destination: JourneyPoint? = null)
 
 data class RideAlert(val title: String, val body: String)
 
@@ -36,20 +48,40 @@ fun exitAdvice(ride: JourneyLeg.Ride): String =
     if (ride.mayNeedStopButton) t("Připravte se na výstup. Je-li zastávka na znamení, stiskněte tlačítko STOP.")
     else t("Připravte se na výstup.")
 
+/** "Do výstupu zhruba 1,2 km · zastávek: 7 · ~11 min" (only while riding and with a known position). */
+fun exitSummary(state: RideGuideState, now: Long): String? {
+    val meters = state.distanceToExit ?: return null
+    if (state.phase != RidePhase.RIDING) return null
+    val seconds = maxOf(((state.expectedArrival ?: now) - now) / 1000.0, 0.0)
+    return t("Do výstupu zhruba %s · zastávek: %s · %s", formatDistance(meters), state.stopsLeft.toString(), "~${JourneyClock.ceilMinutes(seconds)} min")
+}
+
+/** Delay in plain words; null = nothing known yet. */
+fun delayText(state: RideGuideState): String? {
+    val delay = state.delayMs ?: return null
+    val minutes = Math.round(Math.abs(delay) / 60_000.0).toString()
+    val text = when {
+        delay >= 60_000 -> t("Zpoždění +%s min", minutes)
+        delay <= -120_000 -> t("O %s min před jízdním řádem", minutes)
+        else -> t("Jede podle jízdního řádu")
+    }
+    return text + " " + if (state.delayFromPosition) t("(podle polohy)") else t("(údaj ze serveru při hledání spojení)")
+}
+
 /** "HH:MM" (also 24:03) as epoch ms relative to the day the guide started. */
 fun timeOnDay(text: String, dayStart: Long): Long? = JourneyClock.minutes(text)?.let { dayStart + it * 60_000L }
 
 fun makeTracker(ride: JourneyLeg.Ride, dayStart: Long): RideTracker {
-    var stops = ride.stops.map { TrackStop(it.name, it.lat, it.lng) }
+    var stops = ride.stops.map { TrackStop(it.name, it.lat, it.lng, it.time?.let { time -> timeOnDay(time, dayStart) }) }
     // Without a stop list we cannot tell the "previous stop"; a two-stop stand-in would warn right after boarding.
     if (stops.size < 2) {
         stops = if ((ride.stopCount ?: 0) > 1) emptyList()
-        else listOf(ride.from, ride.to).map { TrackStop(it.name, it.lat, it.lng) }
+        else listOf(ride.from to ride.departure, ride.to to ride.arrival).map { (s, time) -> TrackStop(s.name, s.lat, s.lng, timeOnDay(time, dayStart)) }
     }
     val delay = ((ride.delaySeconds ?: 0.0) * 1000).toLong()
     val departure = (timeOnDay(ride.departure, dayStart) ?: dayStart) + delay
     val arrival = timeOnDay(ride.arrival, dayStart)?.plus(delay) ?: departure
-    return RideTracker(stops, departure, arrival)
+    return RideTracker(stops, departure, arrival, ride.delaySeconds?.let { (it * 1000).toLong() })
 }
 
 /**
@@ -66,19 +98,19 @@ object RideGuide {
     private var tracker: RideTracker? = null
     private var dayStart = 0L
 
-    fun show(journey: Journey, placeName: String) {
-        _screen.value = RideGuideScreenRequest(journey, placeName)
+    fun show(journey: Journey, placeName: String, destination: JourneyPoint? = null) {
+        _screen.value = RideGuideScreenRequest(journey, placeName, destination)
     }
 
     fun showRunning() {
-        _state.value?.let { show(it.journey, it.placeName) }
+        _state.value?.let { show(it.journey, it.placeName, it.destination) }
     }
 
     fun hide() {
         _screen.value = null
     }
 
-    fun begin(journey: Journey, placeName: String, now: Long = System.currentTimeMillis()): Boolean {
+    fun begin(journey: Journey, placeName: String, destination: JourneyPoint? = null, now: Long = System.currentTimeMillis()): Boolean {
         if (journey.legs.none { it is JourneyLeg.Ride }) return false
         dayStart = Calendar.getInstance().apply {
             timeInMillis = now
@@ -87,7 +119,7 @@ object RideGuide {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
-        _state.value = RideGuideState(journey, placeName)
+        _state.value = RideGuideState(journey, placeName, destination = destination)
         prepare(0)
         return true
     }
@@ -151,6 +183,12 @@ object RideGuide {
                 canTrack = t?.canTrack == true,
                 nextStopName = t?.takeIf { x -> x.canTrack }?.nextStopName,
                 stopsLeft = t?.stopsLeft ?: 0,
+                reached = t?.reached ?: -1,
+                distanceToExit = t?.distanceToExit,
+                expectedArrival = t?.expectedArrival,
+                delayMs = t?.delayMs,
+                delayFromPosition = t?.delayFromPosition == true,
+                position = t?.lastFix?.let { f -> JourneyPoint(f.lat, f.lng) },
             )
         }
     }

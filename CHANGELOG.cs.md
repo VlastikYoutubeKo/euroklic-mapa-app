@@ -7,6 +7,13 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.2 — 2026-12-03
+- Průvodce během jízdy: mapa spojení. Jízda je nakreslená po silnici nebo po kolejích (jak ji dopočítá plánovač, není to trasa dopravce), chůze přerušovanou čarou, zastávky aktuálního úseku, cíl a vaše poloha. Tlačítko zapne sledování polohy mapou. Bez internetu zůstane čára a zastávky, chybí jen podkladová mapa.
+- Průvodce během jízdy: za jízdy ukazuje, jak daleko a za jak dlouho je vaše zastávka („Do výstupu zhruba 1,2 km · zastávek: 7 · ~11 min“), a seznam zastávek s časy, projeté jsou zašedlé.
+- Průvodce během jízdy: zpoždění se ukazuje u všech dopravců. Měří se podle polohy proti jízdnímu řádu zastávku po zastávce, do té doby se použije zpoždění z plánovače (jen PID). Očekávané časy v seznamu se o zpoždění posunou.
+- Spojení: když plánovač hlásí, že jízdní řády pro ten den jsou jen částečné (typicky od 13. prosince), ukáže se varování v seznamu spojení i v průvodci.
+- Průvodce [Android]: stálé oznámení ukazuje i vzdálenost do výstupu a zpoždění.
+
 ## 1.7.1 — 2026-12-02
 - Průvodce během jízdy: upozornění se teď říkají i nahlas jako v navigaci (hudba se na chvíli ztlumí, funguje i se zhasnutou obrazovkou). Hlas jde v průvodci vypnout.
 - Průvodce [iOS]: živá aktivita na zamčené obrazovce a v Dynamic Island ukazuje linku, další zastávku a kdy se blíží váš výstup.

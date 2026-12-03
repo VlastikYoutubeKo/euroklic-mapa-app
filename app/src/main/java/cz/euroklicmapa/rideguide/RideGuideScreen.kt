@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -47,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.euroklicmapa.odjezdy.JourneyClock
 import cz.euroklicmapa.odjezdy.JourneyLeg
 import cz.euroklicmapa.odjezdy.transferWalkBefore
+import cz.euroklicmapa.ui.map.RideRouteMap
 import cz.euroklicmapa.ui.theme.EuroklicTheme
 import cz.euroklicmapa.ui.theme.contrastBorder
 import cz.euroklicmapa.util.formatDistance
@@ -119,7 +122,7 @@ private fun Intro(request: RideGuideScreenRequest, otherRunning: Boolean) {
     var denied by remember { mutableStateOf(false) }
 
     fun startGuide() {
-        if (RideGuide.begin(request.journey, request.placeName)) RideGuideService.start(context)
+        if (RideGuide.begin(request.journey, request.placeName, request.destination)) RideGuideService.start(context)
     }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -171,6 +174,9 @@ private fun Running(state: RideGuideState) {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
         Warning(t("Je zapnutá jen přibližná poloha. Pro upozornění na výstup povolte v Nastavení přesnou polohu."))
     }
+    if (state.journey.incomplete) {
+        Warning(t("Jízdní řády pro tento den jsou neúplné. Spojení může být zastaralé, sledujte hlášení ve vozidle."))
+    }
     if (ride != null && (state.lastFix == null || now - state.lastFix > 60_000)) {
         Warning(t("Čekám na polohu. Řiďte se hlášením ve vozidle."))
     }
@@ -181,8 +187,11 @@ private fun Running(state: RideGuideState) {
             if (state.journey.walkFromEnd.meters > 0) Text(formatDistance(state.journey.walkFromEnd.meters))
             Text(t("Sledování polohy je už vypnuté."), style = MaterialTheme.typography.bodySmall)
         }
+        RouteMap(state)
     } else {
-        RidePanel(state, ride)
+        RidePanel(state, ride, now)
+        RouteMap(state)
+        StopTimeline(state, ride)
         if (state.phase == RidePhase.WAITING) MainButton(t("Jsem ve vozidle")) { RideGuideService.boarded(context) }
         else MainButton(t("Jsem venku, další krok")) { RideGuideService.exited(context) }
     }
@@ -202,7 +211,7 @@ private fun Warning(text: String) {
 }
 
 @Composable
-private fun RidePanel(state: RideGuideState, ride: JourneyLeg.Ride) {
+private fun RidePanel(state: RideGuideState, ride: JourneyLeg.Ride, now: Long) {
     Panel {
         val headline = when (state.phase) {
             RidePhase.WAITING -> t("Nastupte na zastávce %s", ride.from.name)
@@ -229,6 +238,7 @@ private fun RidePanel(state: RideGuideState, ride: JourneyLeg.Ride) {
                 state.nextStopName?.let {
                     Text(t("Další zastávka: %s. Zbývá zastávek: %s.", it, state.stopsLeft.toString()), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                exitSummary(state, now)?.let { Text(it, fontWeight = FontWeight.SemiBold) }
                 val previous = ride.stopBeforeExit
                 if (previous != null && ride.mayNeedStopButton) {
                     Text(t("Po odjezdu ze zastávky %s stiskněte tlačítko STOP, pokud je vaše zastávka na znamení.", previous))
@@ -236,10 +246,114 @@ private fun RidePanel(state: RideGuideState, ride: JourneyLeg.Ride) {
             }
             RidePhase.ARRIVED -> Text(t("Vystupte tady."), fontWeight = FontWeight.SemiBold)
         }
+        if (state.phase == RidePhase.RIDING) {
+            Text(delayText(state) ?: t("Zpoždění zatím neznáme."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (!state.canTrack) {
             Text(t("U tohoto úseku nejde jízdu sledovat podle polohy. Řiďte se časy a hlášením ve vozidle."), style = MaterialTheme.typography.bodySmall)
         } else if (ride.mode == "metro") {
             Text(t("V metru poloha obvykle nefunguje. Připomínka přijde podle jízdního řádu a je jen odhad."), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun RouteMap(state: RideGuideState) {
+    var follow by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(false) }
+    Box {
+        RideRouteMap(
+            journey = state.journey,
+            rideIndex = state.rideIndex,
+            destination = state.destination,
+            phonePosition = state.position,
+            follow = follow,
+            interactive = false,
+            modifier = Modifier.fillMaxWidth().height(300.dp).clip(EuroklicTheme.shapes.card),
+        )
+        Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
+            MapChip(if (follow) t("Ukázat celou trasu") else t("Sledovat mou polohu")) { follow = !follow }
+            MapChip(t("Zvětšit mapu")) { full = true }
+        }
+    }
+    if (full) FullMap(state) { full = false }
+}
+
+@Composable
+private fun MapChip(text: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) { Text(text) }
+}
+
+/** The map over the whole screen: pan and zoom allowed, follows the phone by default. */
+@Composable
+private fun FullMap(state: RideGuideState, onClose: () -> Unit) {
+    var follow by remember { mutableStateOf(true) }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize()) {
+                RideRouteMap(
+                    journey = state.journey,
+                    rideIndex = state.rideIndex,
+                    destination = state.destination,
+                    phonePosition = state.position,
+                    follow = follow,
+                    interactive = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Column(
+                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    MapChip(t("Zavřít"), onClose)
+                    MapChip(if (follow) t("Ukázat celou trasu") else t("Sledovat mou polohu")) { follow = !follow }
+                }
+            }
+        }
+    }
+}
+
+/** Stops of the ride with timetable times: passed ones grey, the next one highlighted, the exit marked. */
+@Composable
+private fun StopTimeline(state: RideGuideState, ride: JourneyLeg.Ride) {
+    if (ride.stops.size < 2) return
+    val reached = if (state.phase == RidePhase.WAITING) -1 else state.reached
+    val delayMinutes = Math.round((state.delayMs ?: 0L) / 60_000.0).toInt()
+    Panel {
+        Text(t("Zastávky na trase"), style = MaterialTheme.typography.titleMedium)
+        ride.stops.forEachIndexed { index, stop ->
+            val isExit = index == ride.stops.lastIndex
+            val passed = index <= reached && !isExit
+            val isNext = index == reached + 1
+            val marker = when {
+                isExit -> "⚑"
+                passed -> "✓"
+                isNext -> "➤"
+                else -> "○"
+            }
+            val time = stop.time?.let { planned ->
+                val shown = JourneyClock.display(planned)
+                val minutes = JourneyClock.minutes(planned)
+                if (!passed && delayMinutes >= 1 && minutes != null) "$shown → ${JourneyClock.format(minutes + delayMinutes)}" else shown
+            }
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(marker, color = if (isExit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stop.name,
+                    modifier = Modifier.weight(1f),
+                    fontWeight = if (isNext || isExit) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+                if (time != null) Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

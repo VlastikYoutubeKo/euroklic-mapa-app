@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 
 /// Průvodce během jízdy. Nejdřív vysvětlí, co se bude dít s polohou, a teprve po „Spustit“ ji začne sledovat.
@@ -8,8 +9,11 @@ struct RideGuideView: View {
     /// Spojení, které se má spustit; běžící průvodce má přednost jen tehdy, když jde o totéž spojení.
     let journey: Journey
     let placeName: String
+    var destination: CLLocationCoordinate2D? = nil
 
     @State private var voice = RideSpeaker.isEnabled
+    @State private var follow = false
+    @State private var fullMap = false
 
     private var isRunningThis: Bool { guide.journey == journey }
 
@@ -59,7 +63,7 @@ struct RideGuideView: View {
                     .foregroundStyle(.secondary)
             }
             Button {
-                guide.start(journey: journey, placeName: placeName)
+                guide.start(journey: journey, placeName: placeName, destination: destination)
             } label: {
                 Label(L("Spustit průvodce"), systemImage: "play.fill")
                     .font(.headline)
@@ -84,6 +88,9 @@ struct RideGuideView: View {
             warnings
             if let ride = guide.currentRide {
                 rideCard(ride)
+                mapCard
+                stopTimeline(ride)
+                rideButtons
             } else {
                 card {
                     Text(L("Dojděte pěšky k cíli")).font(.title2.weight(.semibold))
@@ -93,6 +100,7 @@ struct RideGuideView: View {
                     }
                     Text(L("Sledování polohy je už vypnuté.")).font(.footnote).foregroundStyle(.secondary)
                 }
+                mapCard
             }
             voiceSwitch
             Button(role: .destructive) {
@@ -111,6 +119,9 @@ struct RideGuideView: View {
             warning(L("Aplikace nemá přístup k poloze, takže na výstup neupozorní. Povolte polohu v Nastavení."))
         } else if guide.reducedAccuracy {
             warning(L("Je zapnutá jen přibližná poloha. Pro upozornění na výstup povolte v Nastavení přesnou polohu."))
+        }
+        if guide.journey?.incomplete == true {
+            warning(L("Jízdní řády pro tento den jsou neúplné. Spojení může být zastaralé, sledujte hlášení ve vozidle."))
         }
         if guide.notificationsDenied {
             warning(L("Oznámení jsou vypnutá. Upozornění uvidíte, jen když budete mít průvodce otevřeného."))
@@ -161,6 +172,13 @@ struct RideGuideView: View {
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
+                    if let tracker {
+                        TimelineView(.periodic(from: .now, by: 15)) { context in
+                            if let summary = RideGuideStore.exitSummary(tracker, now: context.date) {
+                                Text(summary).font(.body.weight(.semibold))
+                            }
+                        }
+                    }
                     if let previous = ride.stopBeforeExit, ride.mayNeedStopButton {
                         Text(L("Po odjezdu ze zastávky \(previous) stiskněte tlačítko STOP, pokud je vaše zastávka na znamení."))
                             .font(.callout)
@@ -168,6 +186,11 @@ struct RideGuideView: View {
                 }
             case .arrived:
                 Text(L("Vystupte tady.")).font(.body.weight(.semibold))
+            }
+            if phase == .riding, let tracker {
+                Text(RideGuideStore.delayText(tracker) ?? L("Zpoždění zatím neznáme."))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             if tracker?.canTrack != true {
                 Text(L("U tohoto úseku nejde jízdu sledovat podle polohy. Řiďte se časy a hlášením ve vozidle."))
@@ -179,23 +202,98 @@ struct RideGuideView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        if phase == .waiting {
-            Button {
-                guide.confirmBoarded()
-            } label: {
-                Text(L("Jsem ve vozidle")).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+    }
+
+    private var rideButtons: some View {
+        Group {
+            if (guide.tracker?.phase ?? .waiting) == .waiting {
+                Button {
+                    guide.confirmBoarded()
+                } label: {
+                    Text(L("Jsem ve vozidle")).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.brand)
+            } else {
+                Button {
+                    guide.confirmExited()
+                } label: {
+                    Text(L("Jsem venku, další krok")).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.brand)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.brand)
-        } else {
-            Button {
-                guide.confirmExited()
-            } label: {
-                Text(L("Jsem venku, další krok")).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.brand)
         }
+    }
+
+    private var mapCard: some View {
+        ZStack(alignment: .topTrailing) {
+            RideRouteMap(journey: journey, rideIndex: guide.rideIndex, destination: guide.destination, follow: follow, interactive: false)
+                .frame(height: 300)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .allowsHitTesting(false)
+            VStack(spacing: 8) {
+                mapButton(follow ? "location.fill" : "location", label: follow ? L("Ukázat celou trasu") : L("Sledovat mou polohu")) {
+                    follow.toggle()
+                }
+                mapButton("arrow.up.left.and.arrow.down.right", label: L("Zvětšit mapu")) { fullMap = true }
+            }
+            .padding(8)
+        }
+        .fullScreenCover(isPresented: $fullMap) {
+            RideFullMap(journey: journey, rideIndex: guide.rideIndex, destination: guide.destination)
+        }
+    }
+
+    private func mapButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .frame(width: 48, height: 48)
+                .background(.regularMaterial, in: Circle())
+        }
+        .accessibilityLabel(label)
+    }
+
+    /// Zastávky úseku s časy podle jízdního řádu; projeté jsou šedé, příští zvýrazněná, výstupní červená.
+    @ViewBuilder
+    private func stopTimeline(_ ride: JourneyRide) -> some View {
+        if ride.stops.count >= 2 {
+            let tracker = guide.tracker
+            let reached = (tracker?.phase ?? .waiting) == .waiting ? -1 : (tracker?.reached ?? -1)
+            let delayMinutes = Int(((tracker?.delay ?? 0) / 60).rounded())
+            card {
+                Text(L("Zastávky na trase")).font(.headline)
+                ForEach(Array(ride.stops.enumerated()), id: \.offset) { index, stop in
+                    let isExit = index == ride.stops.count - 1
+                    let passed = index <= reached && !isExit
+                    let isNext = index == reached + 1
+                    HStack(spacing: 10) {
+                        Image(systemName: isExit ? "flag.fill" : (passed ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle")))
+                            .foregroundStyle(isExit ? Color.red : (isNext ? Theme.brand : Color.secondary))
+                            .frame(width: 22)
+                            .accessibilityHidden(true)
+                        Text(stop.name)
+                            .font(isNext || isExit ? .callout.weight(.semibold) : .callout)
+                            .foregroundStyle(passed ? .secondary : .primary)
+                        Spacer(minLength: 8)
+                        if let time = stop.time {
+                            Text(stopTime(time, delayMinutes: passed ? 0 : delayMinutes))
+                                .font(.callout.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(minHeight: 32)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func stopTime(_ time: String, delayMinutes: Int) -> String {
+        let planned = JourneyClock.display(time)
+        guard delayMinutes >= 1, let minutes = JourneyClock.minutes(time) else { return planned }
+        return "\(planned) → \(JourneyClock.format(minutes + delayMinutes))"
     }
 
     /// Cesta pěšky před nástupem: k první zastávce, nebo přestup mezi zastávkami.
@@ -226,6 +324,35 @@ struct RideGuideView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
+    }
+}
+
+/// Mapa na celou obrazovku: dá se posouvat a přibližovat, ve výchozím stavu jede s polohou.
+private struct RideFullMap: View {
+    let journey: Journey
+    let rideIndex: Int
+    let destination: CLLocationCoordinate2D?
+    @Environment(\.dismiss) private var dismiss
+    @State private var follow = true
+
+    var body: some View {
+        NavigationStack {
+            RideRouteMap(journey: journey, rideIndex: rideIndex, destination: destination, follow: follow)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle(L("Mapa"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(L("Zavřít")) { dismiss() } }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            follow.toggle()
+                        } label: {
+                            Image(systemName: follow ? "location.fill" : "location")
+                        }
+                        .accessibilityLabel(follow ? L("Ukázat celou trasu") : L("Sledovat mou polohu"))
+                    }
+                }
+        }
     }
 }
 

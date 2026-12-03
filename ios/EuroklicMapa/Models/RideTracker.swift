@@ -11,6 +11,8 @@ struct RideTracker {
         let name: String
         let latitude: Double?
         let longitude: Double?
+        /// Plánovaný čas na zastávce podle jízdního řádu (bez zpoždění), pokud ho server poslal.
+        var scheduled: Date? = nil
 
         var location: CLLocation? {
             guard let latitude, let longitude else { return nil }
@@ -49,11 +51,54 @@ struct RideTracker {
     /// Index poslední potvrzené zastávky, `-1` = zatím žádná.
     private(set) var reached = -1
     private(set) var prepared = false
+    /// Zpoždění, které server uvedl při hledání spojení (jen PID, jinak `nil`).
+    let apiDelay: TimeInterval?
+    /// Zpoždění změřené podle polohy: kdy jsme byli na zastávce proti jízdnímu řádu. Funguje u každého dopravce.
+    private(set) var observedDelay: TimeInterval?
+    private(set) var lastLocation: CLLocation?
 
-    init(stops: [Stop], departure: Date, arrival: Date) {
+    init(stops: [Stop], departure: Date, arrival: Date, apiDelay: TimeInterval? = nil) {
         self.stops = stops
         self.departure = departure
         self.arrival = arrival
+        self.apiDelay = apiDelay
+    }
+
+    enum DelaySource: Equatable {
+        case position
+        case server
+    }
+
+    /// Nejlepší známé zpoždění: změřené podle polohy má přednost před údajem ze serveru.
+    var delay: TimeInterval? { observedDelay ?? apiDelay }
+    var delaySource: DelaySource? { observedDelay != nil ? .position : (apiDelay != nil ? .server : nil) }
+
+    /// Očekávaný příjezd na výstupní zastávku (`arrival` už obsahuje zpoždění ze serveru).
+    var expectedArrival: Date {
+        arrival.addingTimeInterval((observedDelay ?? apiDelay ?? 0) - (apiDelay ?? 0))
+    }
+
+    func secondsToExit(now: Date) -> TimeInterval { max(expectedArrival.timeIntervalSince(now), 0) }
+
+    /// Vzdálenost do výstupu: od polohy k další zastávce a pak po zastávkách (vzdušnou čarou mezi nimi, proto zhruba).
+    var distanceToExit: Double? {
+        guard canTrack, phase != .waiting else { return nil }
+        let base = max(reached, 0)
+        var previous: CLLocation? = lastLocation ?? stops[base].location
+        var total = 0.0
+        for index in min(base + 1, stops.count - 1)..<stops.count {
+            guard let location = stops[index].location else { continue }
+            if let previous { total += previous.distance(from: location) }
+            previous = location
+        }
+        return total
+    }
+
+    private mutating func noteReached(_ index: Int, now: Date) {
+        reached = index
+        if index >= 1, let scheduled = stops[index].scheduled {
+            observedDelay = now.timeIntervalSince(scheduled)
+        }
     }
 
     /// Umí se tenhle úsek hlídat podle polohy? (aspoň nástup a výstup se souřadnicemi)
@@ -79,6 +124,7 @@ struct RideTracker {
     mutating func update(_ location: CLLocation, now: Date) -> [Event] {
         guard phase != .arrived, canTrack,
               location.horizontalAccuracy >= 0, location.horizontalAccuracy <= Self.maxAccuracy else { return [] }
+        lastLocation = location
         let radius = max(Self.stopRadius, location.horizontalAccuracy)
         var events: [Event] = []
 
@@ -96,7 +142,7 @@ struct RideTracker {
         if upper > max(reached, 0) {
             for i in stride(from: upper, through: max(reached, 0) + 1, by: -1) {
                 if let stop = stops[i].location, location.distance(from: stop) <= radius {
-                    reached = i
+                    noteReached(i, now: now)
                     break
                 }
             }
@@ -106,7 +152,7 @@ struct RideTracker {
 
         if prepared, let exit = stops.last?.location, location.distance(from: exit) <= Self.arrivedRadius,
            reached >= stops.count - 2 || now >= arrival.addingTimeInterval(-180) {
-            reached = stops.count - 1
+            noteReached(stops.count - 1, now: now)
             phase = .arrived
             events.append(.arrived)
         }

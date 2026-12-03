@@ -61,5 +61,5 @@ Betaverze se na novou verzi neptá. Kód: `data/update/UpdateChecker.kt` (Androi
 
 ## Ostatní komunikace
 
-Aplikace stahuje seznam míst z `euroklic.odjezdy.online` a dlaždice mapy z Mapy.com (na iPhonu volitelně Apple Maps).
+Aplikace stahuje seznam míst z `euroklic.odjezdy.online` a dlaždice mapy z Mapy.com (na iPhonu volitelně Apple Maps). Mapa v průvodci během jízdy na iPhonu si od Apple Maps vyžádá trasu pěšky po chodnících, Apple přitom dostane začátek a konec té cesty (zastávku a cíl, ne vaši polohu).
 Přihlášení (Discord nebo Google) je dobrovolné a potřebuješ ho jen k přidání místa, komentáře, fotky nebo nahlášení.

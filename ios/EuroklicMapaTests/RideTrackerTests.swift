@@ -92,3 +92,60 @@ final class RideTrackerTests: XCTestCase {
         XCTAssertEqual(made.arrival, day.addingTimeInterval(TimeInterval((24 * 60 + 3) * 60)))
     }
 }
+
+/// Zpoždění změřené podle polohy a vzdálenost do výstupu.
+final class RideMetricsTests: XCTestCase {
+    private let departure = Date(timeIntervalSince1970: 1_000_000)
+    private var arrival: Date { departure.addingTimeInterval(600) }
+    private let metresPerDegree = 111_195.0
+    private let gap = 556.0
+
+    private func tracker(apiDelay: TimeInterval? = nil) -> RideTracker {
+        let stops = (0..<4).map { i in
+            RideTracker.Stop(
+                name: "S\(i)", latitude: 50 + Double(i) * gap / metresPerDegree, longitude: 14,
+                scheduled: departure.addingTimeInterval(Double(i) * 200)
+            )
+        }
+        return RideTracker(stops: stops, departure: departure, arrival: arrival, apiDelay: apiDelay)
+    }
+
+    private func fix(_ m: Double) -> CLLocation {
+        CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 50 + m / metresPerDegree, longitude: 14),
+            altitude: 0, horizontalAccuracy: 10, verticalAccuracy: -1, timestamp: departure
+        )
+    }
+
+    func testObservedDelayComesFromStopTimes() {
+        var t = tracker()
+        _ = t.update(fix(0), now: departure)
+        _ = t.update(fix(260), now: departure.addingTimeInterval(60))
+        XCTAssertNil(t.delay)
+        _ = t.update(fix(gap), now: departure.addingTimeInterval(380))
+        XCTAssertEqual(try XCTUnwrap(t.observedDelay), 180, accuracy: 1)
+        XCTAssertEqual(t.delaySource, .position)
+        XCTAssertEqual(t.expectedArrival, arrival.addingTimeInterval(180))
+    }
+
+    func testServerDelayIsUsedUntilPositionOverridesIt() {
+        var t = tracker(apiDelay: 120)
+        XCTAssertEqual(t.delay, 120)
+        XCTAssertEqual(t.delaySource, .server)
+        XCTAssertEqual(t.expectedArrival, arrival)
+        _ = t.update(fix(0), now: departure)
+        _ = t.update(fix(260), now: departure.addingTimeInterval(60))
+        _ = t.update(fix(gap), now: departure.addingTimeInterval(230))
+        XCTAssertEqual(t.delaySource, .position)
+        XCTAssertEqual(t.expectedArrival, arrival.addingTimeInterval(30 - 120))
+    }
+
+    func testDistanceToExitFollowsTheStops() throws {
+        var t = tracker()
+        XCTAssertNil(t.distanceToExit)
+        _ = t.update(fix(0), now: departure)
+        _ = t.update(fix(260), now: departure.addingTimeInterval(60))
+        XCTAssertEqual(try XCTUnwrap(t.distanceToExit), (gap - 260) + 2 * gap, accuracy: 15)
+        XCTAssertEqual(t.secondsToExit(now: departure.addingTimeInterval(500)), 100, accuracy: 0.5)
+    }
+}

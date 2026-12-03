@@ -134,3 +134,32 @@ final class TransferWalkTests: XCTestCase {
         XCTAssertNil(journey.transferWalk(beforeRide: 1))
     }
 }
+
+final class RouteShapeTests: XCTestCase {
+    func testGeometryIsReadAndFallsBackToStops() throws {
+        let json = """
+        {"incomplete":true,"warning":"x","journeys":[{"departure":"9:05","arrival":"9:11","legs":[
+        {"kind":"ride","line":"135","mode":"bus","from":{"name":"A","lat":50.0,"lng":14.0},"to":{"name":"C","lat":50.2,"lng":14.2},
+         "departure":"9:05","arrival":"9:11","geometry":[[50.0,14.0],[50.1,14.05],[50.2,14.2]],"geometrySource":"routed"},
+        {"kind":"ride","line":"9","mode":"tram","from":{"name":"C","lat":50.2,"lng":14.2},"to":{"name":"E","lat":50.4,"lng":14.4},
+         "departure":"9:15","arrival":"9:20","stops":[{"name":"C","lat":50.2,"lng":14.2},{"name":"D","lat":50.3,"lng":14.3},{"name":"E","lat":50.4,"lng":14.4}]}]}]}
+        """
+        let journey = try XCTUnwrap(JourneyResult.decode(Data(json.utf8)).journeys.first)
+        XCTAssertTrue(journey.incomplete)
+        guard case .ride(let first) = journey.legs[0], case .ride(let second) = journey.legs[1] else { return XCTFail() }
+        XCTAssertEqual(first.geometry.count, 3)
+        XCTAssertEqual(first.geometrySource, "routed")
+        XCTAssertEqual(first.routePoints.count, 3)
+        XCTAssertEqual(second.geometry.count, 0)
+        XCTAssertEqual(second.routePoints.map(\.lat), [50.2, 50.3, 50.4])
+    }
+
+    func testCompleteDataIsNotMarkedIncomplete() throws {
+        let json = """
+        {"journeys":[{"departure":"9:05","arrival":"9:11","legs":[
+        {"kind":"ride","line":"1","from":{"name":"A"},"to":{"name":"B"},"departure":"9:05","arrival":"9:11"}]}]}
+        """
+        let journey = try XCTUnwrap(JourneyResult.decode(Data(json.utf8)).journeys.first)
+        XCTAssertFalse(journey.incomplete)
+    }
+}

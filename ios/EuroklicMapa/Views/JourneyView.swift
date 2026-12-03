@@ -94,7 +94,7 @@ struct JourneyView: View {
                         .foregroundStyle(.secondary)
                     if let running = guide.journey {
                         NavigationLink {
-                            RideGuideView(journey: running, placeName: guide.placeName)
+                            RideGuideView(journey: running, placeName: guide.placeName, destination: guide.destination)
                         } label: {
                             Label(L("Pokračovat v běžícím průvodci"), systemImage: "location.fill")
                                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -135,7 +135,14 @@ struct JourneyView: View {
             .padding(.vertical, 32)
             .accessibilityElement(children: .combine)
         case .loaded(let journeys):
-            ForEach(journeys) { JourneyCard(journey: $0, placeName: place.name) }
+            if journeys.first?.incomplete == true {
+                Label(L("Jízdní řády pro tento den jsou neúplné. Spojení může chybět nebo být zastaralé, ověřte ho u dopravce."), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
+            }
+            ForEach(journeys) { JourneyCard(journey: $0, placeName: place.name, destination: place.coordinate) }
         case .message(let text, let canRetry):
             VStack(alignment: .leading, spacing: 12) {
                 Label(text, systemImage: "info.circle")
@@ -190,6 +197,7 @@ enum MapyLink {
 private struct JourneyCard: View {
     let journey: Journey
     let placeName: String
+    var destination: CLLocationCoordinate2D? = nil
     @State private var showGuide = false
 
     private var times: (leave: String, arrive: String)? {
@@ -239,7 +247,7 @@ private struct JourneyCard: View {
             }
             if journey.hasRide {
                 NavigationLink {
-                    RideGuideView(journey: journey, placeName: placeName)
+                    RideGuideView(journey: journey, placeName: placeName, destination: destination)
                 } label: {
                     Label(L("Průvodce během jízdy"), systemImage: "location.fill")
                         .font(.headline)

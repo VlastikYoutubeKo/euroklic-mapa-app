@@ -66,3 +66,49 @@ class RideTrackerTest {
         assertTrue(RideTracker(emptyList(), departure, arrival).apply { board() }.stopsLeft == 0)
     }
 }
+
+class RideMetricsTest {
+    private val departure = 1_000_000_000L
+    private val arrival = departure + 600_000
+    private val perDegree = 111_195.0
+    private val gap = 556.0
+
+    private fun tracker(apiDelayMs: Long? = null) = RideTracker(
+        List(4) { TrackStop("S$it", 50 + it * gap / perDegree, 14.0, departure + it * 200_000L) },
+        departure, arrival, apiDelayMs,
+    )
+
+    private fun fix(m: Double) = Fix(50 + m / perDegree, 14.0, 10.0)
+
+    @Test fun observedDelayComesFromStopTimes() {
+        val t = tracker()
+        t.update(fix(0.0), departure)
+        t.update(fix(260.0), departure + 60_000)
+        assertEquals(null, t.delayMs)
+        t.update(fix(gap), departure + 380_000)
+        assertEquals(180_000L, t.observedDelayMs)
+        assertTrue(t.delayFromPosition)
+        assertEquals(arrival + 180_000, t.expectedArrival)
+    }
+
+    @Test fun serverDelayIsUsedUntilPositionOverridesIt() {
+        val t = tracker(apiDelayMs = 120_000)
+        assertEquals(120_000L, t.delayMs)
+        assertFalse(t.delayFromPosition)
+        assertEquals(arrival, t.expectedArrival)
+        t.update(fix(0.0), departure)
+        t.update(fix(260.0), departure + 60_000)
+        t.update(fix(gap), departure + 230_000)
+        assertTrue(t.delayFromPosition)
+        assertEquals(arrival + 30_000 - 120_000, t.expectedArrival)
+    }
+
+    @Test fun distanceToExitFollowsTheStops() {
+        val t = tracker()
+        assertEquals(null, t.distanceToExit)
+        t.update(fix(0.0), departure)
+        t.update(fix(260.0), departure + 60_000)
+        assertEquals((gap - 260) + 2 * gap, t.distanceToExit!!, 15.0)
+        assertEquals(100L, t.secondsToExit(departure + 500_000))
+    }
+}

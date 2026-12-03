@@ -9,6 +9,13 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 1.7.2 — 2026-12-03
+- Ride guide: a map of the connection. The ride is drawn along the road or rail (as the planner computes it, not the operator's own route), walks as a dashed line, the stops of the current ride, the destination and your position. A button makes the map follow you. Without internet the line and stops stay, only the map tiles are missing.
+- Ride guide: while riding it shows how far and how long to your stop ("About 1.2 km to your stop · stops: 7 · ~11 min") and the list of stops with times, the passed ones greyed out.
+- Ride guide: the delay is now shown for every carrier. It is measured from your position against the timetable stop by stop, and the planner's delay (PID only) is used until then. The expected times in the list shift by the delay.
+- Connections: when the planner says the timetables for that day are only partial (typically from 13 December), a warning is shown in the connection list and in the guide.
+- Ride guide [Android]: the ongoing notification also shows the distance to your stop and the delay.
+
 ## 1.7.1 — 2026-12-02
 - Ride guide: the warnings are now also spoken aloud like in a navigation app (music is lowered for a moment, it works with the screen off). You can turn the voice off in the guide.
 - Ride guide [iOS]: a Live Activity on the lock screen and in the Dynamic Island shows the line, the next stop and when your stop is coming.

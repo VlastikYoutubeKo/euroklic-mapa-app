@@ -1,6 +1,7 @@
 package cz.euroklicmapa.odjezdy
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,5 +100,30 @@ class JourneyParserTest {
         assertTrue(url.contains("routeType=foot_fast"))
         assertTrue(url.contains("start=14.000000,50.000000"))
         assertTrue(url.contains("end=14.100000,50.100000"))
+    }
+}
+
+class RouteShapeParserTest {
+    @Test fun geometryIsReadAndFallsBackToStops() {
+        val body = """{"incomplete":true,"warning":"x","journeys":[{"departure":"9:05","arrival":"9:11","legs":[
+            {"kind":"ride","line":"135","mode":"bus","from":{"name":"A","lat":50.0,"lng":14.0},"to":{"name":"C","lat":50.2,"lng":14.2},
+             "departure":"9:05","arrival":"9:11","geometry":[[50.0,14.0],[50.1,14.05],[50.2,14.2]],"geometrySource":"routed"},
+            {"kind":"ride","line":"9","mode":"tram","from":{"name":"C","lat":50.2,"lng":14.2},"to":{"name":"E","lat":50.4,"lng":14.4},
+             "departure":"9:15","arrival":"9:20","stops":[{"name":"C","lat":50.2,"lng":14.2},{"name":"D","lat":50.3,"lng":14.3},{"name":"E","lat":50.4,"lng":14.4}]}]}]}"""
+        val journey = parseJourneyResponse(body).journeys.single()
+        assertTrue(journey.incomplete)
+        val first = journey.legs[0] as JourneyLeg.Ride
+        val second = journey.legs[1] as JourneyLeg.Ride
+        assertEquals(3, first.geometry.size)
+        assertEquals("routed", first.geometrySource)
+        assertEquals(3, first.routePoints.size)
+        assertEquals(0, second.geometry.size)
+        assertEquals(listOf(50.2, 50.3, 50.4), second.routePoints.map { it.lat })
+    }
+
+    @Test fun completeDataIsNotMarkedIncomplete() {
+        val body = """{"journeys":[{"departure":"9:05","arrival":"9:11","legs":[
+            {"kind":"ride","line":"1","from":{"name":"A"},"to":{"name":"B"},"departure":"9:05","arrival":"9:11"}]}]}"""
+        assertFalse(parseJourneyResponse(body).journeys.single().incomplete)
     }
 }

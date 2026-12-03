@@ -181,8 +181,11 @@ class RideGuideService : Service() {
             state.phase == RidePhase.WAITING ->
                 t("Linka %s směr %s, odjezd %s.", ride.lineLabel, ride.headsign, cz.euroklicmapa.odjezdy.JourneyClock.display(ride.departure))
             state.prepared -> exitAdvice(ride)
-            state.canTrack && state.nextStopName != null ->
-                t("Další zastávka: %s · zbývá %s", state.nextStopName, state.stopsLeft.toString())
+            state.canTrack && state.nextStopName != null -> buildList {
+                add(t("Další zastávka: %s · zbývá %s", state.nextStopName, state.stopsLeft.toString()))
+                state.distanceToExit?.let { add(t("do výstupu %s", cz.euroklicmapa.util.formatDistance(it))) }
+                state.delayMs?.takeIf { it >= 60_000 }?.let { add(t("zpoždění +%s min", Math.round(it / 60_000.0).toString())) }
+            }.joinToString(" · ")
             else -> t("Vystoupíte na zastávce %s.", ride.to.name)
         }
         return NotificationCompat.Builder(this, CHANNEL_ONGOING)

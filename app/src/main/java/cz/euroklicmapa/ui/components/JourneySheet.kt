@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import cz.euroklicmapa.odjezdy.Journey
 import cz.euroklicmapa.odjezdy.JourneyClock
 import cz.euroklicmapa.odjezdy.JourneyLeg
+import cz.euroklicmapa.odjezdy.JourneyPoint
 import cz.euroklicmapa.odjezdy.ODError
 import cz.euroklicmapa.odjezdy.journeyGuide
 import cz.euroklicmapa.rideguide.RideGuide
@@ -145,7 +146,17 @@ fun JourneySheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                is JourneyState.Loaded -> s.journeys.forEach { JourneyCard(it, targetName.orEmpty()) }
+                is JourneyState.Loaded -> {
+                    if (s.journeys.firstOrNull()?.incomplete == true) {
+                        InfoBox {
+                            Text(
+                                "⚠ " + t("Jízdní řády pro tento den jsou neúplné. Spojení může chybět nebo být zastaralé, ověřte ho u dopravce."),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    s.journeys.forEach { JourneyCard(it, targetName.orEmpty(), JourneyPoint(target.latitude, target.longitude)) }
+                }
                 is JourneyState.Message -> InfoBox {
                     Text(s.text, style = MaterialTheme.typography.bodyMedium)
                     if (s.canRetry) TextButton(onClick = { attempt++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("Zkusit znovu")) }
@@ -179,7 +190,7 @@ private fun InfoBox(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun JourneyCard(journey: Journey, placeName: String) {
+private fun JourneyCard(journey: Journey, placeName: String, destination: JourneyPoint?) {
     val span = JourneyClock.span(journey.departure, journey.arrival)
     val leave = span?.let { JourneyClock.format(it.first - JourneyClock.ceilMinutes(journey.walkToStart.seconds)) }
     val arrive = span?.let {
@@ -222,7 +233,7 @@ private fun JourneyCard(journey: Journey, placeName: String) {
         }
         if (rides.isNotEmpty()) {
             Button(
-                onClick = { RideGuide.show(journey, placeName) },
+                onClick = { RideGuide.show(journey, placeName, destination) },
                 shape = EuroklicTheme.shapes.pill,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(

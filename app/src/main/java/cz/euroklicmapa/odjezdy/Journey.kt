@@ -23,6 +23,9 @@ data class JourneyStop(
     val time: String? = null,
 )
 
+/** Point of a route shape (`[lat, lng]` in `geometry`). */
+data class JourneyPoint(val lat: Double, val lng: Double)
+
 data class JourneyWalk(val meters: Double = 0.0, val seconds: Double = 0.0)
 
 sealed interface JourneyLeg {
@@ -44,7 +47,19 @@ sealed interface JourneyLeg {
         val delaySeconds: Double? = null,
         /** Stops of this leg (not sent yet; once sent, the "after leaving stop X" hint appears). */
         val stops: List<JourneyStop> = emptyList(),
+        /** Route shape: `routed` = along road or rail (computed, not the operator's route), `stops` = lines between stops, `straight` = boarding and exit only. */
+        val geometry: List<JourneyPoint> = emptyList(),
+        val geometrySource: String? = null,
     ) : JourneyLeg {
+        /** Points to draw: the shape, else the stops, else boarding and exit. */
+        val routePoints: List<JourneyPoint>
+            get() {
+                if (geometry.size >= 2) return geometry
+                val fromStops = stops.mapNotNull { s -> if (s.lat != null && s.lng != null) JourneyPoint(s.lat, s.lng) else null }
+                if (fromStops.size >= 2) return fromStops
+                return listOf(from, to).mapNotNull { s -> if (s.lat != null && s.lng != null) JourneyPoint(s.lat, s.lng) else null }
+            }
+
         /** The stop before the exit stop; null when the list does not tell reliably. */
         val stopBeforeExit: String?
             get() {
@@ -69,6 +84,8 @@ data class Journey(
     val walkToStart: JourneyWalk,
     val walkFromEnd: JourneyWalk,
     val legs: List<JourneyLeg>,
+    /** Timetables for that day are only partial (server `incomplete`): a connection may be missing or out of date. */
+    val incomplete: Boolean = false,
 )
 
 /** `errorCode` set = no result (HTTP 200 with `error`, either a string or an object with `code`). */
@@ -111,6 +128,13 @@ private fun parseLeg(e: JsonElement): JourneyLeg? {
         wheelchairAccessible = o["wheelchairAccessible"].bool(),
         delaySeconds = o["delaySeconds"].dbl(),
         stops = (o["stops"] as? JsonArray).orEmpty().map { parseStop(it) },
+        geometry = (o["geometry"] as? JsonArray).orEmpty().mapNotNull { p ->
+            val pair = p as? JsonArray
+            val lat = pair?.getOrNull(0).dbl()
+            val lng = pair?.getOrNull(1).dbl()
+            if (lat != null && lng != null) JourneyPoint(lat, lng) else null
+        },
+        geometrySource = o["geometrySource"].str(),
     )
 }
 
@@ -138,7 +162,9 @@ fun parseJourneyResponse(body: String): JourneyResult {
         else -> null
     }
     val side = (error as? JsonObject)?.get("side").str() ?: root["side"].str()
+    val incomplete = root["incomplete"].bool() == true
     val journeys = (root["journeys"] as? JsonArray).orEmpty().mapNotNull { parseJourney(it) }
+        .map { if (incomplete) it.copy(incomplete = true) else it }
     return JourneyResult(journeys, code, side)
 }
 
