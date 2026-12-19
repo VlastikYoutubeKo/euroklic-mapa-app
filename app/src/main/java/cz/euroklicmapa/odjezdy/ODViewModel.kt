@@ -41,6 +41,8 @@ data class ODMapState(
     val visible: List<ODVehicle> = emptyList(),
     val totalInView: Int = 0,
     val zoomedOutTooFar: Boolean = false,
+    /** Zoomed in enough to show the fleet number under each line pill. */
+    val showFleet: Boolean = false,
     val error: String? = null,
     val stops: List<ODStop> = emptyList(),
     val selectedVehicle: ODVehicle? = null,
@@ -96,7 +98,7 @@ class ODViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun refreshVehicles() {
         _state.update { it.copy(loading = all.isEmpty()) }
         try {
-            all = api.vehicles()
+            all = dropGrappDuplicates(api.vehicles())
             _state.update { it.copy(error = null, loading = false) }
             applyViewport()
         } catch (e: ODError) {
@@ -124,6 +126,7 @@ class ODViewModel(app: Application) : AndroidViewModel(app) {
                 visible = inView.take(MAX_MARKERS),
                 totalInView = inView.size,
                 zoomedOutTooFar = tooFar,
+                showFleet = zoom >= FLEET_MIN_ZOOM,
                 selectedVehicle = it.selectedVehicle?.let { sel -> all.firstOrNull { v -> v.id == sel.id } ?: sel },
             )
         }
@@ -244,5 +247,6 @@ class ODViewModel(app: Application) : AndroidViewModel(app) {
         /** Above this latitude span (≈ country-wide) vehicles are not drawn. */
         const val MAX_SPAN_DEG = 1.5
         const val STOPS_MIN_ZOOM = 14.0
+        const val FLEET_MIN_ZOOM = 15.0
     }
 }

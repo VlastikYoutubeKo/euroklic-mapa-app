@@ -230,18 +230,61 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
 
-    /// Linka "N/A" nebo prázdná = mimo provoz / v depu.
+    /// Linka "N/A" nebo prázdná = mimo provoz / v depu. Vlak bez linky, ale s číslem a směrem jede.
     var isInService: Bool {
         let l = line.uppercased()
+        if l.isEmpty, type == .train, trainNumber != nil, let d = destination, !d.isEmpty { return true }
         return !(l.isEmpty || l == "N/A" || l == "-")
     }
 
     var lineClass: ODLineClass { ODLineClass.of(type: type, line: line) }
 
+    /// Evidenční číslo vozu: `evc`, u PID je v poli `spz` (potvrdil backend), jinde jen když je `spz` čistě číslo.
+    var fleetNo: String? {
+        if let evc, !evc.isEmpty { return evc }
+        if let spz, !spz.isEmpty, provider == "PID" || (spz.count <= 6 && spz.allSatisfy(\.isNumber)) { return spz }
+        return nil
+    }
+
+    /// SPZ jen když to opravdu je SPZ (ne ev. č. v poli `spz`).
+    var plate: String? {
+        guard let spz, !spz.isEmpty, spz != fleetNo else { return nil }
+        return spz
+    }
+
+    /// Číslo vlaku, pokud ho jde z dat vyčíst (GRAPP `CZPTT-train:6557`, DÚK kurz `U1/6557`,
+    /// PID `PID-1120_689_…`, IDOL `IDOL-1106-R1330`, IDSOK `IDSOK-K-3606`).
+    var trainNumber: String? {
+        guard type == .train else { return nil }
+        func number(_ s: Substring) -> String? {
+            let digits = s.drop { !$0.isNumber }
+            guard (1...6).contains(digits.count), digits.allSatisfy(\.isNumber), s.prefix(s.count - digits.count).allSatisfy(\.isLetter) else { return nil }
+            return String(digits)
+        }
+        if provider == "CZPTT", let r = id.range(of: "train:") { return number(id[r.upperBound...]) }
+        if let trip = tripId, trip.contains("/"), let last = trip.split(separator: "/").last, let n = number(last) { return n }
+        if provider == "PID" {
+            let parts = id.dropFirst(4).split(separator: "_")
+            if parts.count >= 2, let n = number(parts[1]) { return n }
+            return nil
+        }
+        // Jinde je konec id číslo vozu, ne vlaku.
+        if provider == "IDOL" || provider == "IDSOK", let last = id.split(separator: "-").last, let n = number(last) { return n }
+        return nil
+    }
+
+    /// Co ukázat jako „linku“: u vlaku místo jména vlaku (např. „VLASTIMIL“) nebo prázdna jeho číslo.
+    var displayLine: String {
+        guard type == .train else { return line }
+        let hasDigit = line.contains { $0.isNumber }
+        if line.isEmpty || (!hasDigit && line.count > 3) { return trainNumber ?? line }
+        return line
+    }
+
     /// Text na štítku mapy.
     var badgeText: String {
-        if isInService { return line }
-        if let evc, !evc.isEmpty { return evc }
+        if isInService { return displayLine }
+        if let fleetNo { return fleetNo }
         return "–"
     }
 
@@ -253,13 +296,30 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
     var accessibilityText: String {
         var parts: [String] = []
         if isInService {
-            parts.append(L("\(type.label) linka \(line)"))
+            parts.append(L("\(type.label) linka \(displayLine)"))
         } else {
             parts.append(L("\(type.label) mimo provoz"))
         }
+        if let fleetNo { parts.append(L("evidenční číslo \(fleetNo)")) }
         if let destination, !destination.isEmpty { parts.append(L("směr \(destination)")) }
         if delayText != nil { parts.append((delayMinutes ?? 0) <= 0 ? L("jede včas") : L("zpoždění \(delayMinutes ?? 0) minut")) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// GRAPP (`CZPTT`) posílá i vlaky, které už jedou v regionálním zdroji (DÚK, PID, IDOL…) se zpožděním
+/// a zastávkami. Server je zatím neslučuje, tak GRAPP kopii schováme, když do ~5 km jede vlak se stejným číslem.
+enum ODVehicleMerge {
+    static func dropGrappDuplicates(_ list: [ODVehicle]) -> [ODVehicle] {
+        var regional: [String: [ODVehicle]] = [:]
+        for v in list where v.type == .train && v.provider != "CZPTT" {
+            if let n = v.trainNumber { regional[n, default: []].append(v) }
+        }
+        guard !regional.isEmpty else { return list }
+        return list.filter { v in
+            guard v.provider == "CZPTT", let n = v.trainNumber, let others = regional[n] else { return true }
+            return !others.contains { abs($0.lat - v.lat) * 111 < 5 && abs($0.lng - v.lng) * 71 < 5 }
+        }
     }
 }
 

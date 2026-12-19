@@ -301,25 +301,19 @@ fun MapScreen(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
+                // Same place as on the Odjezdy map: which mode you are in, one tap to the other.
+                cz.euroklicmapa.ui.components.ModeSwitchPill(cz.euroklicmapa.data.prefs.AppMode.EUROKLIC)
+                SearchField(
+                    value = query,
+                    onValueChange = viewModel::onSearchQueryChange,
+                    onSearch = {
+                        keyboard?.hide()
+                        viewModel.submitSearch()
+                    },
+                    onClear = { viewModel.onSearchQueryChange("") },
+                    loading = isSearching,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SearchField(
-                        value = query,
-                        onValueChange = viewModel::onSearchQueryChange,
-                        onSearch = {
-                            keyboard?.hide()
-                            viewModel.submitSearch()
-                        },
-                        onClear = { viewModel.onSearchQueryChange("") },
-                        loading = isSearching,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // One tap to the public-transport half of the app (used to live only in Více).
-                    cz.euroklicmapa.ui.components.ModeSwitchPill(cz.euroklicmapa.data.prefs.AppMode.ODJEZDY)
-                }
+                )
                 CategoryChipRow(category = category, onSelect = viewModel::setCategory)
                 searchError?.let { PillNotice(it) }
                 DataFreshnessBanner(dataSync)
@@ -515,48 +509,10 @@ private fun CategoryChipRow(category: PlaceCategory, onSelect: (PlaceCategory) -
     // and the selected chip uses the same brandButton blue as the FAB/Navigate CTA elsewhere,
     // instead of a pale primaryContainer that barely showed which filter was active.
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        MapFilterChip(t("Vše"), category == PlaceCategory.ALL) { onSelect(PlaceCategory.ALL) }
-        MapFilterChip(t("Toalety"), category == PlaceCategory.TOILET) { onSelect(PlaceCategory.TOILET) }
-        MapFilterChip(t("Výdejní místa"), category == PlaceCategory.PICKUP) { onSelect(PlaceCategory.PICKUP) }
+        cz.euroklicmapa.ui.components.MapFilterChip(t("Vše"), category == PlaceCategory.ALL) { onSelect(PlaceCategory.ALL) }
+        cz.euroklicmapa.ui.components.MapFilterChip(t("Toalety"), category == PlaceCategory.TOILET) { onSelect(PlaceCategory.TOILET) }
+        cz.euroklicmapa.ui.components.MapFilterChip(t("Výdejní místa"), category == PlaceCategory.PICKUP) { onSelect(PlaceCategory.PICKUP) }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MapFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        leadingIcon = if (selected) {
-            {
-                Icon(
-                    Icons.Rounded.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
-            }
-        } else {
-            null
-        },
-        shape = EuroklicTheme.shapes.pill,
-        elevation = FilterChipDefaults.filterChipElevation(elevation = 2.dp),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = MaterialTheme.colorScheme.outlineVariant,
-            selectedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            borderWidth = EuroklicTheme.shapes.outlineWidth,
-            selectedBorderWidth = if (EuroklicTheme.variant == cz.euroklicmapa.data.prefs.DesignVariant.KONTRAST) 2.dp else 0.dp,
-        ),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = EuroklicTheme.extended.chipBackground,
-            labelColor = EuroklicTheme.extended.chipText,
-            selectedContainerColor = EuroklicTheme.extended.selectedChip,
-            selectedLabelColor = EuroklicTheme.extended.onSelectedChip,
-            selectedLeadingIconColor = EuroklicTheme.extended.onSelectedChip,
-        ),
-    )
 }
 
 @Composable

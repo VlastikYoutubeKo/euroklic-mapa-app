@@ -88,7 +88,9 @@ enum ODMapImages {
     }
 
     /// Štítek vozidla s číslem linky (barva podle typu, bílý rámeček, vybrané = žlutý rámeček).
-    static func vehicleLabel(text: String, fill: UIColor, selected: Bool, category: UIContentSizeCategory) -> UIImage {
+    /// `fleet` = ev. č. malým tmavým štítkem pod linkou, ať se s linkou neplete.
+    /// Vrací i výšku samotného štítku linky (podle ní se posune střed, aby linka seděla na poloze).
+    static func vehicleLabel(text: String, fleet: String? = nil, fill: UIColor, selected: Bool, category: UIContentSizeCategory) -> (UIImage, CGFloat) {
         let font = labelFont(category)
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white]
         let textSize = (text as NSString).size(withAttributes: attrs)
@@ -97,10 +99,32 @@ enum ODMapImages {
         let border: CGFloat = selected ? 3 : 2
         let innerW = max(textSize.width + padX * 2, 26)
         let innerH = textSize.height + padY * 2
-        let size = CGSize(width: ceil(innerW + border * 2), height: ceil(innerH + border * 2))
+        let pill = CGSize(width: ceil(innerW + border * 2), height: ceil(innerH + border * 2))
+
+        let fleetText = fleet.map { L("ev. č. \($0)") }
+        let fleetFont = UIFontMetrics(forTextStyle: .caption2).scaledFont(
+            for: UIFont.systemFont(ofSize: 10, weight: .semibold),
+            maximumPointSize: 18,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: category)
+        )
+        let fleetAttrs: [NSAttributedString.Key: Any] = [.font: fleetFont, .foregroundColor: UIColor.white]
+        let fleetSize = fleetText.map { ($0 as NSString).size(withAttributes: fleetAttrs) } ?? .zero
+        let tag = fleetText == nil ? CGSize.zero : CGSize(width: ceil(fleetSize.width + 8), height: ceil(fleetSize.height + 2))
+        let gap: CGFloat = fleetText == nil ? 0 : 1
+        let size = CGSize(width: max(pill.width, tag.width), height: pill.height + gap + tag.height)
+
         let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let outerRect = CGRect(origin: .zero, size: size)
+        let image = renderer.image { ctx in
+            if let fleetText {
+                let tagRect = CGRect(x: (size.width - tag.width) / 2, y: pill.height + gap, width: tag.width, height: tag.height)
+                UIColor(white: 0.1, alpha: 0.85).setFill()
+                UIBezierPath(roundedRect: tagRect, cornerRadius: 4).fill()
+                (fleetText as NSString).draw(
+                    at: CGPoint(x: tagRect.minX + 4, y: tagRect.minY + 1),
+                    withAttributes: fleetAttrs
+                )
+            }
+            let outerRect = CGRect(x: (size.width - pill.width) / 2, y: 0, width: pill.width, height: pill.height)
             let outer = UIBezierPath(roundedRect: outerRect, cornerRadius: 7)
             (selected ? UIColor(odHex: 0xffd400) : UIColor.white).setFill()
             outer.fill()
@@ -117,6 +141,7 @@ enum ODMapImages {
             (text as NSString).draw(in: textRect, withAttributes: attrs)
             _ = ctx
         }
+        return (image, pill.height)
     }
 
     /// Bod zastávky (bílý střed, barevný kroužek jako `.pin-stop` na webu).
@@ -237,6 +262,10 @@ struct ODVehicleMapView: UIViewRepresentable {
         var didCenterOnUser = false
         var lastRecenterId: UUID?
         var imageCache: [String: UIImage] = [:]
+        private var pillHeights: [String: CGFloat] = [:]
+        /// Ev. č. pod linkou až při přiblížení (zhruba ulice, ne celé město).
+        private var showFleet = false
+        static let fleetLatSpan = 0.05
 
         private var vehicleAnns: [String: ODVehicleAnnotation] = [:]
         private var stopAnns: [String: ODStopAnnotation] = [:]
@@ -310,16 +339,23 @@ struct ODVehicleMapView: UIViewRepresentable {
                 guard let t = v.updatedAt else { return false }
                 return Date().timeIntervalSince(t) > 180
             }()
-            let key = "\(v.badgeText)|\(v.lineClass)|\(isSelected)|\(parent.isDark)|\(cat.rawValue)"
+            // Ev. č. jen zblízka (jinak by se štítky překrývaly) a jen u vozů v provozu (mimo provoz je ev. č. přímo na štítku).
+            let fleet = (showFleet && v.isInService && v.type != .train) ? v.fleetNo : nil
+            let key = "\(v.badgeText)|\(fleet ?? "")|\(v.lineClass)|\(isSelected)|\(parent.isDark)|\(cat.rawValue)"
             let image: UIImage
-            if let cached = imageCache[key] {
+            let pillHeight: CGFloat
+            if let cached = imageCache[key], let h = pillHeights[key] {
                 image = cached
+                pillHeight = h
             } else {
                 let fill = UIColor(odHex: ODTheme.lineHex(v.lineClass, dark: parent.isDark))
-                image = ODMapImages.vehicleLabel(text: v.badgeText, fill: fill, selected: isSelected, category: cat)
+                (image, pillHeight) = ODMapImages.vehicleLabel(text: v.badgeText, fleet: fleet, fill: fill, selected: isSelected, category: cat)
                 imageCache[key] = image
+                pillHeights[key] = pillHeight
             }
             view.image = image
+            // Střed štítku linky (ne celého obrázku) zůstane na poloze vozu.
+            view.centerOffset = CGPoint(x: 0, y: (image.size.height - pillHeight) / 2)
             view.alpha = (stale && !isSelected) ? 0.6 : 1
             view.displayPriority = isSelected ? .required : .defaultHigh
             view.accessibilityLabel = v.accessibilityText
@@ -515,6 +551,11 @@ struct ODVehicleMapView: UIViewRepresentable {
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {}
 
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            let wantFleet = mapView.region.span.latitudeDelta < Self.fleetLatSpan
+            if wantFleet != showFleet {
+                showFleet = wantFleet
+                refreshAllViews(mapView)
+            }
             parent.onRegion(mapView.region)
         }
     }

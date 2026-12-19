@@ -200,7 +200,6 @@ struct ODNearbyPanel: View {
     let expandedHeight: CGFloat
     /// Celá dostupná výška nad lištou; rozbalený panel ji nesmí přerůst.
     let availableHeight: CGFloat
-    let onSearch: () -> Void
     let onOpenStop: (ODStop) -> Void
 
     @StateObject private var vm = ODNearbyViewModel()
@@ -226,7 +225,7 @@ struct ODNearbyPanel: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 handle
-                searchField
+                header
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
             }
@@ -267,28 +266,31 @@ struct ODNearbyPanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(expanded ? L("Sbalit zastávky v okolí") : L("Rozbalit zastávky v okolí"))
+        // Nadpis pod ním dělá totéž a VoiceOver ho čte; úchyt je jen pro prst.
+        .accessibilityHidden(true)
     }
 
-    private var searchField: some View {
-        Button(action: onSearch) {
+    /// Nadpis jako „Nejbližší místa“ na mapě toalet; hledání je nahoře nad mapou.
+    private var header: some View {
+        Button {
+            expanded.toggle()
+        } label: {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .font(.body.weight(.semibold))
-                    .accessibilityHidden(true)
-                Text("Zastávka nebo vozidlo")
-                    .font(.body.weight(.semibold))
+                Text("Zastávky v okolí")
+                    .font(.headline)
                 Spacer(minLength: 0)
+                Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(c.muted)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(c.text)
-            .padding(.horizontal, 14)
             .frame(minHeight: 48)
-            .background(c.surface2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(c.line, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Otevře hledání zastávky nebo vozidla")
+        .accessibilityLabel(expanded ? L("Sbalit zastávky v okolí") : L("Rozbalit zastávky v okolí"))
+        .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Seznam
@@ -296,13 +298,6 @@ struct ODNearbyPanel: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(L("Zastávky v okolí").uppercased())
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(c.muted)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-                    .padding(.bottom, 6)
-                    .accessibilityAddTraits(.isHeader)
                 if vm.lastLoadFailed && !vm.entries.isEmpty {
                     ODBanner(symbol: "wifi.slash", text: L("Odjezdy se nepodařilo obnovit, ukazuji poslední načtené."), tone: .warning)
                         .padding(.horizontal, 16)

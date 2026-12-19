@@ -1,26 +1,41 @@
 import SwiftUI
 
-/// One-tap switch between Euroklíč (toilets) and Odjezdy (public transport), shown on both maps
-/// so nobody has to dig through „Více“. `target` is the mode the pill switches **to**.
+/// Přepínač Toalety | Odjezdy. Stejný na obou mapách a na stejném místě (vlevo nahoře),
+/// aby bylo vidět, že jde o dva režimy jedné aplikace a ve kterém právě jste.
 struct ModeSwitchPill: View {
-    let target: AppMode
     @AppStorage(AppMode.storageKey) private var mode: AppMode = .euroklic
 
     var body: some View {
-        Button {
+        HStack(spacing: 2) {
+            segment(.euroklic, title: L("Toalety"), symbol: "figure.roll")
+            segment(.odjezdy, title: L("Odjezdy"), symbol: "bus.fill")
+        }
+        .padding(3)
+        .background(Capsule().fill(.regularMaterial))
+        .overlay(Capsule().stroke(Color(.separator), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("Režim aplikace"))
+    }
+
+    private func segment(_ target: AppMode, title: String, symbol: String) -> some View {
+        let on = mode == target
+        return Button {
+            guard !on else { return }
             if target == .odjezdy { Analytics.track(.modeDeparture) }
             withAnimation(.easeInOut(duration: 0.2)) { mode = target }
         } label: {
-            Label(target == .odjezdy ? L("Odjezdy") : L("Toalety"),
-                  systemImage: target == .odjezdy ? "bus.fill" : "figure.roll")
+            Label(title, systemImage: symbol)
                 .font(.footnote.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .foregroundStyle(Theme.tint)
-                .background(Capsule().fill(.regularMaterial))
-                .overlay(Capsule().stroke(Color(.separator), lineWidth: 0.5))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 40)
+                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(Capsule().fill(on ? Theme.brand : Color.clear))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(target == .odjezdy ? L("Přepnout na režim Odjezdy") : L("Zpět na Euroklíč Mapu"))
+        .frame(minHeight: 44)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

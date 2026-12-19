@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -350,7 +351,7 @@ fun DetailScreen(
                 onSelect = { chosen = it },
                 walkingMinutes = straight?.let { walkingMinutes(it) },
                 tooFarKm = if (straight != null && !walkingOk) formatDistance(straight) else null,
-                onClick = { launchNavigation(context, navTarget.latitude, navTarget.longitude, navLabel, mode) },
+                onClick = { m -> launchNavigation(context, navTarget.latitude, navTarget.longitude, navLabel, m) },
                 onJourney = { showJourney = true },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -1465,7 +1466,7 @@ private fun NavigateBar(
     onSelect: (NavMode) -> Unit,
     walkingMinutes: Int?,
     tooFarKm: String?,
-    onClick: () -> Unit,
+    onClick: (NavMode) -> Unit,
     onJourney: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1479,62 +1480,60 @@ private fun NavigateBar(
             modifier = Modifier.navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (modes.size > 1) {
-                Row(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    modes.forEach { m ->
-                        FilterChip(
-                            selected = m == selected,
-                            onClick = { onSelect(m) },
-                            label = {
-                                Text(
-                                    when (m) {
-                                        NavMode.WALKING -> t("Pěšky") + (walkingMinutes?.let { " · ~$it min" } ?: "")
-                                        NavMode.TRANSIT -> t("MHD")
-                                    },
-                                    modifier = Modifier.heightIn(min = 32.dp),
-                                )
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
-                    }
+            // One primary action: close enough to walk = walking directions, otherwise our public-transport planner.
+            // The other option stays as a quieter button; one short line underneath says why.
+            val walk = NavMode.WALKING in modes
+            val primaryColors = ButtonDefaults.buttonColors(
+                containerColor = EuroklicTheme.extended.brandButton,
+                contentColor = EuroklicTheme.extended.onBrandButton,
+            )
+            val walkLabel = t("Pěšky") + (walkingMinutes?.let { " · ~$it min" } ?: "")
+            if (walk) {
+                Button(
+                    shape = EuroklicTheme.shapes.pill,
+                    onClick = { onSelect(NavMode.WALKING); onClick(NavMode.WALKING) },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    colors = primaryColors,
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.DirectionsWalk, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(walkLabel, style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(
+                    shape = EuroklicTheme.shapes.pill,
+                    onClick = onJourney,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text(t("Spojení MHD"), style = MaterialTheme.typography.titleSmall)
+                }
+            } else {
+                Button(
+                    shape = EuroklicTheme.shapes.pill,
+                    onClick = onJourney,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    colors = primaryColors,
+                ) {
+                    Icon(Icons.Rounded.DirectionsBus, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(t("Spojení MHD"), style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(
+                    shape = EuroklicTheme.shapes.pill,
+                    onClick = { onClick(selected) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Rounded.Directions, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(t("Navigovat v Mapách"), style = MaterialTheme.typography.titleSmall)
                 }
             }
-            if (modes.isNotEmpty()) {
-                Text(
-                    t("Orientační čas, bezbariérovost cesty není ověřená."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val note = when {
+                walk -> t("Orientační čas, bezbariérovost cesty není ověřená.")
+                tooFarKm != null -> t("Pěšky %s, to je moc daleko.", tooFarKm)
+                else -> null
             }
-            if (tooFarKm != null) {
-                Text(
-                    t("Pěšky je to příliš daleko (%s), nabízíme MHD.", tooFarKm),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(
-                shape = EuroklicTheme.shapes.pill,
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = EuroklicTheme.extended.brandButton,
-                    contentColor = EuroklicTheme.extended.onBrandButton,
-                ),
-            ) {
-                Icon(Icons.Rounded.Directions, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    if (selected == NavMode.TRANSIT) t("Navigovat MHD") else t("Navigovat"),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            OutlinedButton(
-                shape = EuroklicTheme.shapes.pill,
-                onClick = onJourney,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                Text(t("Spojení MHD"), style = MaterialTheme.typography.titleSmall)
+            note?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

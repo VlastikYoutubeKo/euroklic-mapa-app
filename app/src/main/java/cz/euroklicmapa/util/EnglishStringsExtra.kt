@@ -182,4 +182,9 @@ internal val ENGLISH_EXTRA: Map<String, String> = mapOf(
     "Sledovat mou polohu" to "Follow my position",
     "Zastávky na trase" to "Stops on the route",
     "Zvětšit mapu" to "Enlarge the map",
+    "Navigovat v Mapách" to "Directions in Maps",
+    "Pěšky %s, to je moc daleko." to "%s on foot, that is too far.",
+    "%s č. %s" to "%s no. %s",
+    "ev. č. %s" to "fleet no. %s",
+    "Hledat zastávku nebo vozidlo" to "Search stop or vehicle",
 )

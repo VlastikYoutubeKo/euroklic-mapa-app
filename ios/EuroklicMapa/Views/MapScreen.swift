@@ -97,28 +97,50 @@ struct MapScreen: View {
         }
     }
 
-    private var mapActions: some View {
-                        VStack(alignment: .trailing, spacing: 12) {
-                            // Secondary actions live in one menu so the map stays calm.
-                            Menu {
-                                Button { showAddPlace = true } label: { Label("Přidat místo", systemImage: "plus") }
-                                Button(action: downloadMap) { Label("Stáhnout mapu pro offline použití", systemImage: "arrow.down.circle") }
-                                    .disabled(downloading)
-                            } label: {
-                                Group {
-                                    if downloading {
-                                        ProgressView(value: downloadProgress).progressViewStyle(.circular)
-                                    } else {
-                                        Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(Theme.tint)
-                                    }
-                                }
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(.regularMaterial))
-                                .overlay(Circle().stroke(Color(.separator), lineWidth: 0.5))
-                            }
-                            .accessibilityLabel("Další akce")
+    /// Secondary actions live in one small menu in the top row so the map stays calm.
+    private var moreMenu: some View {
+        Menu {
+            Button { showAddPlace = true } label: { Label("Přidat místo", systemImage: "plus") }
+            Button(action: downloadMap) { Label("Stáhnout mapu pro offline použití", systemImage: "arrow.down.circle") }
+                .disabled(downloading)
+        } label: {
+            MapRoundButtonLabel {
+                if downloading {
+                    ProgressView(value: downloadProgress).progressViewStyle(.circular)
+                } else {
+                    Image(systemName: "ellipsis")
+                }
+            }
+            // On the label itself: a Menu's own label modifier does not reach VoiceOver.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("Další akce"))
+        }
+    }
 
-                            // The app's one question, one tap away.
+    /// Same place and look as the location button on the Odjezdy map.
+    private var locationButton: some View {
+        Button {
+            if let loc = location.lastLocation {
+                recenterTarget = nil
+                DispatchQueue.main.async { recenterTarget = loc.coordinate }
+            } else if location.authorizationDenied {
+                nearestMessage = L("Poloha není známá. Povolte polohu v Nastavení a zkuste to znovu.")
+            } else {
+                location.requestAndRefresh()
+            }
+        } label: {
+            MapRoundButtonLabel { Image(systemName: "location.fill") }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Moje poloha")
+        .accessibilityHint("Vycentruje mapu na vás")
+    }
+
+    /// With a known location the "Nejbližší místa" panel already answers the question (its first row
+    /// is the nearest place), so the big button only shows while the location is still unknown.
+    @ViewBuilder
+    private var mapActions: some View {
+                        if location.lastLocation == nil {
                             Button(action: findNearest) {
                                 Label("Nejbližší WC", systemImage: "location.fill")
                                     .font(.headline)
@@ -138,7 +160,13 @@ struct MapScreen: View {
     /// Address search (Nominatim, CZ/SK) above the category chips; picking a hit flies the map there.
     private var topControls: some View {
         VStack(spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(spacing: 8) {
+                ModeSwitchPill()
+                Spacer(minLength: 0)
+                locationButton
+                moreMenu
+            }
+            .padding(.horizontal)
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -180,9 +208,7 @@ struct MapScreen: View {
                     .buttonStyle(.plain)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 22).fill(.regularMaterial))
-            ModeSwitchPill(target: .odjezdy)
-            }
+            .mapSearchBarBackground()
             .padding(.horizontal)
 
             categoryChips
@@ -233,23 +259,7 @@ struct MapScreen: View {
     private var categoryChips: some View {
         HStack(spacing: 6) {
             ForEach(PlacesStore.Category.allCases) { c in
-                Button {
-                    category = c
-                } label: {
-                    let isOn = category == c
-                    let fill: AnyShapeStyle = isOn ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(.thinMaterial)
-                    let textColor: Color = isOn ? Color.white : Color.primary
-                    HStack(spacing: 4) {
-                        if isOn { Image(systemName: "checkmark").font(.caption2) }
-                        Text(c.label)
-                    }
-                    .font(.footnote.weight(isOn ? .semibold : .regular))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill(fill))
-                    .foregroundStyle(textColor)
-                }
-                .buttonStyle(.plain)
+                MapChip(title: c.label, isOn: category == c) { category = c }
             }
             Spacer()
             if refreshing { ProgressView().padding(8).background(Circle().fill(.thinMaterial)) }

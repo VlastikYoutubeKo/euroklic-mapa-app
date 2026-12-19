@@ -9,6 +9,15 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 1.7.3 — 2026-12-19
+- Clearer screens: both maps have the same "Toilets | Departures" switch at the top left, so you can see which mode you are in.
+- Place detail: one main button instead of two. When it is walkable it is "Walk"; otherwise "Public transport connection". The other option stays as a quieter button and the distance is no longer repeated.
+- Toilet map [iOS]: "Add place" and the offline map are in the "…" menu at the top; the "Nearest toilet" button only shows until your location is known (otherwise the panel at the bottom lists the nearest places).
+- Both maps look the same: the mode switch and location button at the top, below them the search and the filters in the same style (an active filter is blue with a check mark). On the Departures map the stop or vehicle search is at the top like on the toilet map, and the bottom panel is titled "Nearby stops".
+- Departures: a train no longer shows twice. When it runs in a regional feed (DÚK, PID, IDOL…) with delay and stops, its copy from the national rail feed (without delay and stops) is hidden.
+- Departures: a train shows its line or train number, never a train name. The vehicle card also says "Train no. …".
+- Departures: zoomed in, the fleet number of a bus or tram is shown under its line as a small dark tag, so the two are not confused. The vehicle card shows it too.
+
 ## 1.7.2 — 2026-12-03
 - Ride guide: a map of the connection. The ride is drawn along the road or rail (as the planner computes it, not the operator's own route), walks as a dashed line, the stops of the current ride, the destination and your position. A button makes the map follow you. Without internet the line and stops stay, only the map tiles are missing.
 - Ride guide: while riding it shows how far and how long to your stop ("About 1.2 km to your stop · stops: 7 · ~11 min") and the list of stops with times, the passed ones greyed out.

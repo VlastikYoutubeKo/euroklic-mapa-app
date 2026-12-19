@@ -8,6 +8,8 @@ struct ODVehicleCard: View {
 
     private var subtitle: String {
         var parts: [String] = [vehicle.type.label]
+        if let n = vehicle.trainNumber, n != vehicle.displayLine { parts[0] = L("\(vehicle.type.label) č. \(n)") }
+        if let f = vehicle.fleetNo, vehicle.isInService { parts.append(L("ev. č. \(f)")) }
         if let carrier = vm.info?.carrier, !carrier.isEmpty {
             parts.append(carrier)
         } else {
@@ -20,7 +22,7 @@ struct ODVehicleCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                ODLineBadge(line: vehicle.isInService ? vehicle.line : vehicle.badgeText, cls: vehicle.lineClass)
+                ODLineBadge(line: vehicle.badgeText, cls: vehicle.lineClass)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(destinationText)
                         .font(.body.weight(.semibold))
@@ -112,13 +114,13 @@ struct ODVehicleDetailSheet: View {
 
     private func header(_ v: ODVehicle) -> some View {
         HStack(spacing: 12) {
-            ODLineBadge(line: v.isInService ? v.line : v.badgeText, cls: v.lineClass)
+            ODLineBadge(line: v.badgeText, cls: v.lineClass)
             VStack(alignment: .leading, spacing: 2) {
                 Text(v.destination.map { $0.isEmpty ? L("Směr neuveden") : "→ \($0)" } ?? L("Směr neuveden"))
                     .font(.title3.weight(.bold))
                     .foregroundStyle(c.text)
                     .accessibilityAddTraits(.isHeader)
-                Text(v.type.label)
+                Text(v.trainNumber.map { L("\(v.type.label) č. \($0)") } ?? v.type.label)
                     .font(.footnote)
                     .foregroundStyle(c.muted)
             }
@@ -221,8 +223,8 @@ struct ODVehicleDetailSheet: View {
             if let s = i.plate, !s.isEmpty { out.append(("SPZ", s)) }
             if let s = i.equipment, !s.isEmpty { out.append((L("Vybavení"), s)) }
         }
-        if vm.info?.fleetNo == nil, let e = v.evc, !e.isEmpty { out.append((L("Evidenční číslo"), e)) }
-        if vm.info?.plate == nil, let s = v.spz, !s.isEmpty { out.append(("SPZ", s)) }
+        if vm.info?.fleetNo == nil, let e = v.fleetNo { out.append((L("Evidenční číslo"), e)) }
+        if vm.info?.plate == nil, let s = v.plate { out.append(("SPZ", s)) }
         if v.wheelchair == true { out.append((L("Bezbariérové"), L("ano"))) }
         // Duplicitní popisky vyřadit (id v ForEach).
         var seen = Set<String>()

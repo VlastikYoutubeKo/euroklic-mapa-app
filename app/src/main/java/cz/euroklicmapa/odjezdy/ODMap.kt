@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import cz.euroklicmapa.ui.map.MapyCzTileSource
+import cz.euroklicmapa.util.t
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapListener
@@ -45,21 +46,48 @@ fun vehicleColor(type: String?): Int = when (ODVehicleType.of(type)) {
 private object PillFactory {
     private val cache = HashMap<String, BitmapDrawable>()
 
-    fun pill(context: Context, type: String?, line: String, delayed: Boolean): BitmapDrawable =
-        cache.getOrPut("$type|$line|$delayed") {
+    /** Vertical anchor (0..1) that keeps the line pill itself, not the fleet tag under it, on the position. */
+    fun anchorY(context: Context, fleet: String?): Float {
+        if (fleet == null) return 0.5f
+        val d = context.resources.displayMetrics.density
+        val pillH = 20f * d + 4
+        return (pillH / 2f) / (pillH + 1f * d + 14f * d)
+    }
+
+    /** Line pill; [fleet] = fleet number as a small dark tag under it, so it is never mistaken for the line. */
+    fun pill(context: Context, type: String?, line: String, delayed: Boolean, fleet: String? = null): BitmapDrawable =
+        cache.getOrPut("$type|$line|$delayed|${fleet.orEmpty()}") {
             val d = context.resources.displayMetrics.density
-            val text = line.take(5)
+            val text = line.take(6)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFFFFFFFF.toInt()
                 textSize = 11f * d
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
+            val fleetText = fleet?.let { t("ev. č. %s", it) }
+            val fleetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                textSize = 9.5f * d
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
             val w = maxOf(26f * d, paint.measureText(text) + 14f * d)
             val h = 20f * d
-            val bmp = Bitmap.createBitmap(w.toInt() + 4, h.toInt() + 4, Bitmap.Config.ARGB_8888)
+            val tagW = fleetText?.let { fleetPaint.measureText(it) + 8f * d } ?: 0f
+            val tagH = if (fleetText != null) 14f * d else 0f
+            val gap = if (fleetText != null) 1f * d else 0f
+            val bmpW = maxOf(w + 4, tagW)
+            val bmp = Bitmap.createBitmap(bmpW.toInt() + 1, (h + 4 + gap + tagH).toInt() + 1, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            val body = RectF(2f, 2f, w + 2f, h + 2f)
+            val left = (bmpW - w - 4) / 2f
+            val body = RectF(left + 2f, 2f, left + w + 2f, h + 2f)
+            if (fleetText != null) {
+                val top = h + 4 + gap
+                val tag = RectF((bmpW - tagW) / 2f, top, (bmpW + tagW) / 2f, top + tagH)
+                c.drawRoundRect(tag, 4f * d, 4f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD91A1A1A.toInt() })
+                c.drawText(fleetText, tag.centerX(), tag.centerY() - (fleetPaint.descent() + fleetPaint.ascent()) / 2f, fleetPaint)
+            }
             c.drawRoundRect(body, h / 2, h / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = vehicleColor(type) })
             c.drawRoundRect(
                 body, h / 2, h / 2,
@@ -69,7 +97,7 @@ private object PillFactory {
                     color = if (delayed) 0xFFFFC400.toInt() else 0xFFFFFFFF.toInt()
                 },
             )
-            c.drawText(text, bmp.width / 2f, bmp.height / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
+            c.drawText(text, body.centerX(), body.centerY() - (paint.descent() + paint.ascent()) / 2f, paint)
             BitmapDrawable(context.resources, bmp)
         }
 
@@ -190,11 +218,13 @@ fun ODMap(
                 }
             }
             state.visible.forEach { v ->
+                // Fleet number only when zoomed in (pills would overlap otherwise), not for trains (no useful number).
+                val fleet = v.fleetNo.takeIf { state.showFleet && ODVehicleType.of(v.type) != ODVehicleType.TRAIN }
                 dynamic += Marker(mv).apply {
                     position = GeoPoint(v.location.lat, v.location.lng)
-                    icon = PillFactory.pill(context, v.type, v.line.orEmpty(), (v.delayMinutes ?: 0) >= 5)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    title = "${v.line} ${v.destination.orEmpty()}"
+                    icon = PillFactory.pill(context, v.type, v.badgeText, (v.delayMinutes ?: 0) >= 5, fleet)
+                    setAnchor(Marker.ANCHOR_CENTER, PillFactory.anchorY(context, fleet))
+                    title = listOfNotNull(v.badgeText, fleet?.let { t("ev. č. %s", it) }, v.destination).joinToString(" ")
                     setInfoWindow(null)
                     setOnMarkerClickListener { _, _ -> onVehicle(v); true }
                 }

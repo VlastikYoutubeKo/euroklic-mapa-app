@@ -52,12 +52,14 @@ struct ODMapTab: View {
 
             VStack(spacing: 8) {
                 HStack {
-                    ModeSwitchPill(target: .euroklic) // one tap back to the toilet map
+                    ModeSwitchPill()
                     Spacer(minLength: 0)
                     locationButton
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 16)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                searchBar
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 filterRow
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 notices
@@ -69,7 +71,6 @@ struct ODMapTab: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .padding(.top, 8)
         }
         .overlay(alignment: .bottom) {
             if vm.selectedVehicle == nil {
@@ -78,7 +79,6 @@ struct ODMapTab: View {
                         location: location,
                         expandedHeight: geo.size.height * 0.55,
                         availableHeight: geo.size.height,
-                        onSearch: onOpenSearch,
                         onOpenStop: { vm.openStop = $0 }
                     )
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -113,22 +113,38 @@ struct ODMapTab: View {
     // MARK: Filtry
 
     private var filterRow: some View {
+        // Stejné čipy jako na mapě toalet (MapChip).
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
+            HStack(spacing: 6) {
                 ForEach(ODMapFilter.allCases) { f in
-                    ODFilterChip(filter: f, isOn: vm.enabled.contains(f)) {
+                    MapChip(title: f.shortTitle, symbol: f.symbol, isOn: vm.enabled.contains(f),
+                            isToggle: true, accessibilityTitle: f.title) {
                         var set = vm.enabled
                         if set.contains(f) { set.remove(f) } else { set.insert(f) }
                         vm.enabled = set
                     }
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 16)
         }
-        // Pevný podklad, ať jsou popisky čitelné nad jakoukoli mapou.
-        .background(c.surface.opacity(0.96), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(c.line, lineWidth: 1))
-        .padding(.horizontal, 12)
+    }
+
+    /// Stejné pole jako „Hledat adresu“ na mapě toalet; otevře záložku Hledání.
+    private var searchBar: some View {
+        Button(action: onOpenSearch) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Text("Hledat zastávku nebo vozidlo").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .mapSearchBarBackground()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .accessibilityHint("Otevře hledání zastávky nebo vozidla")
     }
 
     private var locationButton: some View {
@@ -141,13 +157,7 @@ struct ODMapTab: View {
                 location.request()
             }
         } label: {
-            Image(systemName: "location.fill")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(c.accent)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(c.surface))
-                .overlay(Circle().stroke(c.line, lineWidth: 1.5))
-                .shadow(color: Color.black.opacity(0.18), radius: 4, y: 2)
+            MapRoundButtonLabel { Image(systemName: "location.fill") }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Moje poloha")

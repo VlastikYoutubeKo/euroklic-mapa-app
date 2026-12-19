@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
@@ -102,7 +103,7 @@ fun OdjezdyRoot(vm: ODViewModel = viewModel()) {
     androidx.compose.material3.Scaffold(
         bottomBar = {
             NavigationBar {
-                NavItem(tab == ODTab.MAP, { tab = ODTab.MAP }, Icons.Rounded.DirectionsBus, t("Mapa"))
+                NavItem(tab == ODTab.MAP, { tab = ODTab.MAP }, Icons.Rounded.Map, t("Mapa"))
                 NavItem(tab == ODTab.SEARCH, { tab = ODTab.SEARCH }, Icons.Rounded.Search, t("Hledání"))
                 NavItem(tab == ODTab.FAVORITES, { tab = ODTab.FAVORITES }, Icons.Filled.Star, t("Oblíbené"))
                 NavItem(tab == ODTab.MORE, { tab = ODTab.MORE }, Icons.Rounded.MoreHoriz, t("Více"))
@@ -111,7 +112,7 @@ fun OdjezdyRoot(vm: ODViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                ODTab.MAP -> ODMapTab(vm, center)
+                ODTab.MAP -> ODMapTab(vm, center, onOpenSearch = { tab = ODTab.SEARCH })
                 ODTab.SEARCH -> ODSearchTab(vm, onPick = ::showOnMap)
                 ODTab.FAVORITES -> ODFavoritesTab(vm, onPick = ::showOnMap)
                 ODTab.MORE -> ODMoreTab()
@@ -148,7 +149,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ODMapTab(vm: ODViewModel, center: GeoPoint?) {
+private fun ODMapTab(vm: ODViewModel, center: GeoPoint?, onOpenSearch: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val favorites by vm.favoriteStops.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -183,21 +184,24 @@ private fun ODMapTab(vm: ODViewModel, center: GeoPoint?) {
             modifier = Modifier.fillMaxSize(),
         )
 
-        Column(Modifier.align(Alignment.TopCenter).padding(top = 12.dp)) {
+        // Same layout and components as the toilet map (MapScreen): mode switch, search, chips.
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            cz.euroklicmapa.ui.components.ModeSwitchPill(AppMode.ODJEZDY, Modifier.padding(horizontal = 12.dp))
+            cz.euroklicmapa.ui.components.MapSearchButton(
+                placeholder = t("Hledat zastávku nebo vozidlo"),
+                onClick = onOpenSearch,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
             LazyRow(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // First thing on the map: one tap back to the toilet map.
-                item { cz.euroklicmapa.ui.components.ModeSwitchPill(AppMode.EUROKLIC) }
                 items(ODVehicleType.entries) { type ->
-                    FilterChip(
-                        selected = type in state.filter,
-                        onClick = { vm.toggleType(type) },
-                        label = { Text(type.label) },
-                        colors = brandChipColors(),
-                    )
+                    cz.euroklicmapa.ui.components.MapFilterChip(type.label, type in state.filter) { vm.toggleType(type) }
                 }
             }
             if (state.zoomedOutTooFar) Hint(t("Přibliž mapu, ať se zobrazí vozidla."))
@@ -278,11 +282,16 @@ private fun VehicleCard(
     ) {
         Column(Modifier.padding(16.dp).heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinePill(v.type, v.line.orEmpty())
+                LinePill(v.type, v.badgeText)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(v.destination?.takeIf { it.isNotBlank() } ?: t("Bez cíle"), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                    Text(ODVehicleType.of(v.type).label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val kind = ODVehicleType.of(v.type).label
+                    val subtitle = listOfNotNull(
+                        v.trainNumber?.takeIf { it != v.displayLine }?.let { t("%s č. %s", kind, it) } ?: kind,
+                        v.fleetNo?.takeIf { v.inService }?.let { t("ev. č. %s", it) },
+                    ).joinToString(" · ")
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = t("Zavřít")) }
             }

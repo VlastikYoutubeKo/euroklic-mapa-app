@@ -7,6 +7,15 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.3 — 2026-12-19
+- Přehlednější obrazovky: na obou mapách je nahoře vlevo stejný přepínač „Toalety | Odjezdy“, takže je vidět, ve kterém režimu jste.
+- Detail místa: jedno hlavní tlačítko místo dvou. Když se dá dojít pěšky, je to „Pěšky“; jinak „Spojení MHD“. Druhá možnost zůstává jako méně výrazné tlačítko a vzdálenost se už neopakuje.
+- Mapa toalet [iOS]: „Přidat místo“ a offline mapa jsou v nabídce „…“ nahoře, tlačítko „Nejbližší WC“ se ukáže jen dokud není známá poloha (jinak nejbližší místa ukazuje panel dole).
+- Obě mapy vypadají stejně: nahoře přepínač a tlačítko polohy, pod nimi vyhledávání a filtry ve stejném stylu (zapnutý filtr je modrý s fajfkou). Na mapě Odjezdů je hledání zastávky nebo vozidla nahoře jako u toalet a spodní panel má nadpis „Zastávky v okolí“.
+- Odjezdy: vlak se už neukazuje dvakrát. Když jede v regionálním zdroji (DÚK, PID, IDOL…) se zpožděním a zastávkami, jeho kopie ze Správy železnic (bez zpoždění a zastávek) se schová.
+- Odjezdy: vlak má na štítku linku nebo číslo vlaku, nikdy jméno vlaku. V kartě vozu je i „Vlak č. …“.
+- Odjezdy: po přiblížení mapy je pod linkou autobusu nebo tramvaje malým tmavým štítkem i evidenční číslo vozu, aby se s linkou nepletlo. V kartě vozu je taky.
+
 ## 1.7.2 — 2026-12-03
 - Průvodce během jízdy: mapa spojení. Jízda je nakreslená po silnici nebo po kolejích (jak ji dopočítá plánovač, není to trasa dopravce), chůze přerušovanou čarou, zastávky aktuálního úseku, cíl a vaše poloha. Tlačítko zapne sledování polohy mapou. Bez internetu zůstane čára a zastávky, chybí jen podkladová mapa.
 - Průvodce během jízdy: za jízdy ukazuje, jak daleko a za jak dlouho je vaše zastávka („Do výstupu zhruba 1,2 km · zastávek: 7 · ~11 min“), a seznam zastávek s časy, projeté jsou zašedlé.

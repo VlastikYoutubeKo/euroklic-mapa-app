@@ -563,3 +563,14 @@
 "Sledovat mou polohu" = "Follow my position";
 "Zastávky na trase" = "Stops on the route";
 "Zvětšit mapu" = "Enlarge the map";
+"Pěšky · %@" = "Walk · %@";
+"Navigovat v Mapách" = "Directions in Maps";
+"Navigovat pěšky, %@" = "Walking directions, %@";
+"Navigovat k místu v aplikaci Mapy" = "Directions to the place in the Maps app";
+"%@ pěšky. Bezbariérovost cesty není ověřená." = "%@ on foot. Accessibility of the way is not verified.";
+"Pěšky %@, to je moc daleko." = "%@ on foot, that is too far.";
+"%@ č. %@" = "%@ no. %@";
+"evidenční číslo %@" = "fleet number %@";
+"Hledat zastávku nebo vozidlo" = "Search stop or vehicle";
+"zapnuto" = "on";
+"vypnuto" = "off";

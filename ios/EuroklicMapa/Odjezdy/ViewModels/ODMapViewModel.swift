@@ -150,7 +150,7 @@ final class ODMapViewModel: ObservableObject {
     /// Jedno volání `/api/vehicles?fields=map`; vrací, kolik sekund čekat do dalšího.
     private func pollOnce() async -> TimeInterval {
         do {
-            let list = try await api.vehicles()
+            let list = ODVehicleMerge.dropGrappDuplicates(try await api.vehicles())
             vehicles = list
             lastFetch = Date()
             notice = nil

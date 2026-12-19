@@ -101,38 +101,6 @@ struct ODEmptyState: View {
     }
 }
 
-/// Filtr dopravy podle pravidel Odjezdů: žádná vyplněná pilulka, aktivní má žlutou „značku“ (3 pt podtržení)
-/// a tučné písmo, takže stav nespoléhá jen na barvu. Cíl min. 44 pt.
-struct ODFilterChip: View {
-    @Environment(\.odColors) private var c
-    let filter: ODMapFilter
-    let isOn: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: filter.symbol).font(.body.weight(.semibold))
-                Text(filter.shortTitle).font(.subheadline.weight(isOn ? .bold : .regular))
-            }
-            .foregroundStyle(isOn ? c.text : c.muted)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(isOn ? c.mark : Color.clear)
-                    .frame(height: 3)
-                    .padding(.horizontal, 10)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(filter.title)
-        .accessibilityValue(isOn ? "zapnuto" : "vypnuto")
-        .accessibilityHint("Klepnutím zobrazíte nebo skryjete")
-        .accessibilityAddTraits(.isToggle)
-    }
-}
 
 /// Karta v duchu webu: plocha, 1 pt okraj, poloměr 8.
 struct ODCardBackground: ViewModifier {

@@ -29,6 +29,7 @@ data class ODAttributes(
     val model: String? = null,
     val carrier: String? = null,
     val saUrl: String? = null,
+    val tripId: String? = null,
 )
 
 @Serializable
@@ -53,10 +54,69 @@ data class ODVehicle(
     val plate: String?
         get() = attributes?.spz?.takeIf { it.isNotBlank() && provider != "PID" && !it.matches(Regex("""\d{1,6}""")) }
 
-    /** `"N/A"` or blank means the vehicle is out of service / in the depot. */
-    val inService: Boolean get() = !line.isNullOrBlank() && !line.equals("N/A", ignoreCase = true)
+    /** `"N/A"` or blank means the vehicle is out of service / in the depot; a train without a line but with a number and destination runs. */
+    val inService: Boolean
+        get() {
+            if (line.isNullOrBlank()) return isTrain && trainNumber != null && !destination.isNullOrBlank()
+            return !line.equals("N/A", ignoreCase = true) && line.trim() != "-"
+        }
     val delayMinutes: Int? get() = delay?.minutes
     val nextStopName: String? get() = nextStop.stopName()
+
+    private val isTrain: Boolean get() = ODVehicleType.of(type) == ODVehicleType.TRAIN
+
+    /**
+     * Train number when the data reveals it: GRAPP `CZPTT-train:6557`, DÚK run `U1/6557`, PID `PID-1120_689_…`,
+     * IDOL `IDOL-1106-R1330`, IDSOK `IDSOK-K-3606`. Elsewhere the end of the id is the vehicle, not the train.
+     */
+    val trainNumber: String?
+        get() {
+            if (!isTrain) return null
+            val trip = attributes?.tripId
+            return when {
+                provider == "CZPTT" && id.contains("train:") -> trainNo(id.substringAfter("train:"))
+                trip != null && trip.contains("/") -> trainNo(trip.substringAfterLast("/"))
+                provider == "PID" -> id.removePrefix("PID-").split("_").getOrNull(1)?.let(::trainNo)
+                provider == "IDOL" || provider == "IDSOK" -> trainNo(id.substringAfterLast("-"))
+                else -> null
+            }
+        }
+
+    /** What to show as the "line": for a train its number instead of a train name (e.g. "VLASTIMIL") or a blank. */
+    val displayLine: String
+        get() {
+            val l = line?.trim().orEmpty()
+            if (!isTrain) return l
+            if (l.isEmpty() || (l.none { it.isDigit() } && l.length > 3)) return trainNumber ?: l
+            return l
+        }
+
+    /** Text on the map marker: the line, or the fleet number for a vehicle out of service. */
+    val badgeText: String get() = if (inService) displayLine else fleetNo ?: "–"
+}
+
+/** `"Os6109"` → `"6109"`, `"6557"` → `"6557"`; letters only before the digits, 1–6 digits. */
+private fun trainNo(s: String): String? {
+    val digits = s.dropWhile { !it.isDigit() }
+    val prefix = s.dropLast(digits.length)
+    return digits.takeIf { it.length in 1..6 && it.all(Char::isDigit) && prefix.all(Char::isLetter) }
+}
+
+/**
+ * GRAPP (`CZPTT`) also sends trains that already run in a regional feed (DÚK, PID, IDOL…) with delay and stops.
+ * The server does not merge them yet, so the GRAPP copy is hidden when a train with the same number runs within ~5 km.
+ */
+fun dropGrappDuplicates(list: List<ODVehicle>): List<ODVehicle> {
+    val regional = list.filter { it.provider != "CZPTT" }.mapNotNull { v -> v.trainNumber?.let { it to v } }
+        .groupBy({ it.first }, { it.second })
+    if (regional.isEmpty()) return list
+    return list.filter { v ->
+        if (v.provider != "CZPTT") return@filter true
+        val others = v.trainNumber?.let { regional[it] } ?: return@filter true
+        others.none { o ->
+            Math.abs(o.location.lat - v.location.lat) * 111 < 5 && Math.abs(o.location.lng - v.location.lng) * 71 < 5
+        }
+    }
 }
 
 /** `nextStop` / `currentStop` arrive either as a plain string or as an object with a `name`. */

@@ -571,3 +571,14 @@
 "Sledovat mou polohu" = "Sledovat mou polohu";
 "Zastávky na trase" = "Zastávky na trase";
 "Zvětšit mapu" = "Zvětšit mapu";
+"Pěšky · %@" = "Pěšky · %@";
+"Navigovat v Mapách" = "Navigovat v Mapách";
+"Navigovat pěšky, %@" = "Navigovat pěšky, %@";
+"Navigovat k místu v aplikaci Mapy" = "Navigovat k místu v aplikaci Mapy";
+"%@ pěšky. Bezbariérovost cesty není ověřená." = "%@ pěšky. Bezbariérovost cesty není ověřená.";
+"Pěšky %@, to je moc daleko." = "Pěšky %@, to je moc daleko.";
+"%@ č. %@" = "%@ č. %@";
+"evidenční číslo %@" = "evidenční číslo %@";
+"Hledat zastávku nebo vozidlo" = "Hledat zastávku nebo vozidlo";
+"zapnuto" = "zapnuto";
+"vypnuto" = "vypnuto";

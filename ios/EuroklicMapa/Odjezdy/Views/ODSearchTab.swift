@@ -211,7 +211,7 @@ struct ODSearchTab: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(c.text)
                         .multilineTextAlignment(.leading)
-                    let sub = [v.evc.map { L("ev. č. \($0)") }, v.spz, Optional(ODProvider.label(v.provider))]
+                    let sub = [v.fleetNo.map { L("ev. č. \($0)") }, v.plate, Optional(ODProvider.label(v.provider))]
                         .compactMap { $0 }
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")

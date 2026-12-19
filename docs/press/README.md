@@ -9,7 +9,8 @@ Texty můžeš volně použít a upravit. Obrázky a loga jsou v repu (viz níž
 
 **Odstavec.** Euroklíč Mapa je zdarma aplikace pro Android a iPhone s mapou bezbariérových toalet, které se odemykají
 Euroklíčem, v Česku, na Slovensku, v Německu, Rakousku a Švýcarsku. Místa seřadí podle vzdálenosti a ke každému
-ukáže adresu, popis, otevírací dobu a vybavení. Funguje i bez signálu ze stažených dat a polohu nikam neodesílá.
+ukáže adresu, popis, otevírací dobu a vybavení. Funguje i bez signálu ze stažených dat a bez povolené polohy.
+Poloha se z telefonu posílá jen kvůli vyhledání míst, odjezdů nebo spojení v okolí, bez účtu a bez ID zařízení.
 Chybějící místo může přidat s fotkou kdokoli, další uživatelé potvrdí, že funguje, nebo nahlásí problém.
 
 **Delší popis.** Euroklíč je univerzální klíč, který odemyká bezbariérové toalety, výtahy a další zařízení pro lidi
@@ -29,7 +30,7 @@ Navíc má režim Odjezdy s živou mapou veřejné dopravy.
 | Cena | zdarma, bez reklam, bez povinného účtu |
 | Pokrytí | Česko, Slovensko, Německo, Rakousko, Švýcarsko |
 | Jazyky | česky, anglicky (podle jazyka telefonu) |
-| Soukromí | poloha se nikam neodesílá, slouží jen k řazení míst a vycentrování mapy; dobrovolné anonymní měření (výchozí stav vypnuto), viz [PRIVACY.md](../../PRIVACY.md) |
+| Soukromí | souřadnice se posílají jen při hledání míst, odjezdů nebo spojení v okolí (bez účtu a bez ID zařízení); průběžná poloha z průvodce během jízdy zůstává v telefonu; dobrovolné anonymní měření (výchozí stav vypnuto), viz [PRIVACY.md](../../PRIVACY.md#poloha) |
 | Data | OpenStreetMap (ODbL), České dráhy, komunita |
 | Mapy | Mapy.com (© Seznam.cz a.s. a další), na iPhonu volitelně Apple Maps |
 | Zdrojový kód | MIT, https://github.com/VlastikYoutubeKo/euroklic-mapa-app |

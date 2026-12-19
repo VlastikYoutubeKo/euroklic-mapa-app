@@ -45,10 +45,7 @@ struct DetailView: View {
                 titleBlock
                 statusCallout
                 noteCallout
-                routePicker
-                routeNoteView
-                navigateButton
-                journeyButton
+                primaryActions
                 detailsBlock
                 if let note = nonBlank(place.accessibilityNote) { accessibilityBlock(note) }
                 photoBlock
@@ -192,49 +189,42 @@ struct DetailView: View {
         }
     }
 
-    /// Pěšky / MHD: nabídne se jen to, co dává smysl (pěšky do ~45 min, MHD jen když ho mapa zná).
-    @ViewBuilder
-    private var routePicker: some View {
-        if route.options.count > 1 {
-            Picker(L("Způsob cesty"), selection: Binding(
-                get: { route.selected ?? route.options[0].mode },
-                set: { route.select($0) }
-            )) {
-                ForEach(route.options) { option in
-                    Text("\(option.mode.title) · \(option.seconds.routeDuration)").tag(option.mode)
-                }
-            }
-            .pickerStyle(.segmented)
-        }
-    }
+    /// Pěšky do ~45 min (RouteStore ji jinak nenabídne).
+    private var walkingOption: RouteStore.Option? { route.options.first { $0.mode == .walking } }
 
-    /// Vysvětlení pod tlačítkem Vyrazit (nahoře by odsunulo tlačítko pod okraj sheetu).
-    @ViewBuilder
-    private var routeNoteView: some View {
-        if let note = routeNote {
-            Text(note)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    /// Jedno hlavní tlačítko: blízko = pěšky v Mapách, daleko = spojení MHD (plánovač odjezdy.online).
+    /// Druhá možnost zůstává jako méně výrazné tlačítko, krátká věta pod nimi vysvětluje proč.
+    private var primaryActions: some View {
+        VStack(spacing: 10) {
+            if walkingOption != nil {
+                navigateButton(prominent: true)
+                journeyButton(prominent: false)
+            } else {
+                journeyButton(prominent: true)
+                navigateButton(prominent: false)
+            }
+            if let note = routeNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .onChange(of: route.options.count) { _, _ in
+            // Mapa ukazuje čáru jen pro chůzi; když chůze existuje, ať je vybraná.
+            if walkingOption != nil, route.selected != .walking { route.select(.walking) }
         }
     }
 
     private var routeNote: String? {
-        switch route.selected {
-        case .walking:
-            let distance = route.selectedOption?.meters.map { formatDistance($0) } ?? ""
-            return L("\(distance) pěšky, orientační trasa. Bezbariérovost cesty není ověřená.")
-        case .transit:
-            if let far = route.walkingTooFar, let meters = far.meters {
-                return L("Pěšky je to příliš daleko (\(formatDistance(meters))). Odhad času s MHD, trasu s přestupy ukážou Mapy. Bezbariérovost není ověřená.")
-            }
-            return L("Odhad času s MHD, trasu s přestupy ukážou Mapy. Bezbariérovost není ověřená.")
-        case nil:
-            if let far = route.walkingTooFar, let meters = far.meters {
-                return L("Pěšky je to příliš daleko (\(formatDistance(meters))).")
-            }
-            return nil
+        if let walk = walkingOption {
+            let distance = walk.meters.map { formatDistance($0) } ?? ""
+            return L("\(distance) pěšky. Bezbariérovost cesty není ověřená.")
         }
+        if let far = route.walkingTooFar, let meters = far.meters {
+            return L("Pěšky \(formatDistance(meters)), to je moc daleko.")
+        }
+        return nil
     }
 
     /// Stav místa podle zdroje (např. vyřazené v OpenStreetMap). Jen upozornění, místo se neskrývá.
@@ -257,27 +247,35 @@ struct DetailView: View {
     }
 
     /// Spojení MHD / vlakem z polohy k místu (plánovač odjezdy.online), vedle navigace do Map.
-    private var journeyButton: some View {
-        Button { showJourney = true } label: {
+    private func journeyButton(prominent: Bool) -> some View {
+        actionButton(prominent: prominent, action: { showJourney = true }) {
             Label(L("Spojení MHD"), systemImage: "bus.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 48)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 16))
-        .tint(Theme.brand)
     }
 
-    private var navigateButton: some View {
-        Button(action: openNavigation) {
-            Label(navigateLabel, systemImage: route.selected?.symbol ?? "figure.walk")
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 52)
+    private func navigateButton(prominent: Bool) -> some View {
+        actionButton(prominent: prominent, action: openNavigation) {
+            Label(navigateLabel, systemImage: walkingOption != nil ? "figure.walk" : "arrow.triangle.turn.up.right.diamond.fill")
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 16))
-        .tint(Theme.brand)
         .accessibilityLabel(navigateAccessibility)
+    }
+
+    @ViewBuilder
+    private func actionButton<Content: View>(prominent: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> Content) -> some View {
+        let content = label()
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: prominent ? 52 : 48)
+        if prominent {
+            Button(action: action) { content }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 16))
+                .tint(Theme.brand)
+        } else {
+            Button(action: action) { content }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.roundedRectangle(radius: 16))
+                .tint(Theme.brand)
+        }
     }
 
     private var departuresBlock: some View {
@@ -530,7 +528,8 @@ struct DetailView: View {
         }
         if let description = nonBlank(place.description) { rows.append((L("Popis"), prettifyDescription(description))) }
         if let address = nonBlank(place.subtitle) { rows.append((L("Oblast"), address)) }
-        if let userLocation = location.lastLocation {
+        // Vzdálenost už říká věta pod tlačítky; tady jen když se cesta nespočítala.
+        if routeNote == nil, let userLocation = location.lastLocation {
             let d = userLocation.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude))
             rows.append((L("Vzdálenost"), L("\(formatDistance(d)) vzdušnou čarou")))
         }
@@ -545,15 +544,13 @@ struct DetailView: View {
     }
 
     private var navigateLabel: String {
-        if let option = route.selectedOption { return L("Vyrazit · \(option.seconds.routeDuration)") }
-        return L("Navigovat")
+        if let walk = walkingOption { return L("Pěšky · \(walk.seconds.routeDuration)") }
+        return L("Navigovat v Mapách")
     }
 
     private var navigateAccessibility: String {
-        if let option = route.selectedOption {
-            return L("Vyrazit, \(option.mode.title), \(option.seconds.routeDuration)")
-        }
-        return L("Navigovat k místu")
+        if let walk = walkingOption { return L("Navigovat pěšky, \(walk.seconds.routeDuration)") }
+        return L("Navigovat k místu v aplikaci Mapy")
     }
 
     private var webURL: URL? {
