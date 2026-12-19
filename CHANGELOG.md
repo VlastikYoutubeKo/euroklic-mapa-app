@@ -9,6 +9,10 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 1.7.4 — 2026-12-19
+- Wheelchair platforms, lifts and accessible entrances are no longer shown as toilets. They have their own filter "Platforms and lifts", their own teal marker, and the detail says plainly that it is not a toilet and that nobody has checked it. "Nearest toilet" never picks one.
+- Notices from the author: when something important changes (for example the key distribution is paused), a dismissible notice appears at the top of the app. Closed notices stay closed.
+
 ## 1.7.3 — 2026-12-19
 - Clearer screens: both maps have the same "Toilets | Departures" switch at the top left, so you can see which mode you are in.
 - Place detail: one main button instead of two. When it is walkable it is "Walk"; otherwise "Public transport connection". The other option stays as a quieter button and the distance is no longer repeated.

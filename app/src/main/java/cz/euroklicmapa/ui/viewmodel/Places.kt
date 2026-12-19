@@ -4,6 +4,8 @@ import cz.euroklicmapa.util.t
 import cz.euroklicmapa.data.local.PickupPointEntity
 import cz.euroklicmapa.data.local.WcLocationEntity
 import cz.euroklicmapa.util.PlaceStatus
+import cz.euroklicmapa.util.accessAidLabel
+import cz.euroklicmapa.util.isAccessAid
 import cz.euroklicmapa.util.placeStatus
 import org.osmdroid.util.GeoPoint
 
@@ -20,11 +22,14 @@ data class PlaceListItem(
     val likes: Int?,
     val dislikes: Int?,
     val distanceMeters: Double?,
+    val amenity: String? = null,
 ) {
+    val isAid: Boolean get() = !isPickup && isAccessAid(amenity)
+
     val navType: String get() = if (isPickup) "PICKUP" else "WC"
 }
 
-enum class PlaceCategory { ALL, TOILET, PICKUP }
+enum class PlaceCategory { ALL, TOILET, PICKUP, RAMP }
 
 /**
  * Merge the WC + pickup feeds into one distance-sorted list, honouring the category filter.
@@ -37,12 +42,18 @@ fun flattenPlaces(
     userLocation: GeoPoint?,
     category: PlaceCategory,
 ): List<PlaceListItem> {
-    val wc = if (category == PlaceCategory.PICKUP) emptyList() else locations.map {
+    val wc = if (category == PlaceCategory.PICKUP) emptyList() else locations.filter {
+        when (category) {
+            PlaceCategory.TOILET -> !isAccessAid(it.amenity)
+            PlaceCategory.RAMP -> isAccessAid(it.amenity)
+            else -> true
+        }
+    }.map {
         val pos = GeoPoint(it.latitude, it.longitude)
         PlaceListItem(
             id = it.id,
             isPickup = false,
-            title = it.name.ifBlank { t("Bezbariérové WC") },
+            title = it.name.ifBlank { if (isAccessAid(it.amenity)) accessAidLabel(it.amenity) else t("Bezbariérové WC") },
             subtitle = null,
             position = pos,
             source = it.source,
@@ -51,9 +62,10 @@ fun flattenPlaces(
             likes = it.likes,
             dislikes = it.dislikes,
             distanceMeters = userLocation?.let { u -> pos.distanceToAsDouble(u) },
+            amenity = it.amenity,
         )
     }
-    val pp = if (category == PlaceCategory.TOILET) emptyList() else pickupPoints.map {
+    val pp = if (category == PlaceCategory.TOILET || category == PlaceCategory.RAMP) emptyList() else pickupPoints.map {
         val pos = GeoPoint(it.latitude, it.longitude)
         PlaceListItem(
             id = it.id,

@@ -175,7 +175,7 @@ struct MapView: UIViewRepresentable {
 
             guard let placeAnnotation = annotation as? PlaceAnnotation else { return nil }
             let place = placeAnnotation.place
-            let identifier = "place-\(place.isPickup)-\(place.status == .reported)"
+            let identifier = "place-\(place.isPickup)-\(place.isAid)-\(place.status == .reported)"
             let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView)
                 ?? MKMarkerAnnotationView(annotation: placeAnnotation, reuseIdentifier: identifier)
             view.annotation = placeAnnotation
@@ -186,6 +186,9 @@ struct MapView: UIViewRepresentable {
             if place.isPickup {
                 view.markerTintColor = UIColor(Theme.pickup)
                 view.glyphImage = UIImage(systemName: "shippingbox.fill")
+            } else if place.isAid {
+                view.markerTintColor = UIColor(Theme.aid)
+                view.glyphImage = UIImage(systemName: place.amenity == "lift" ? "arrow.up.arrow.down" : "figure.roll")
             } else {
                 view.markerTintColor = UIColor(place.isOfficialSource ? Theme.official : Theme.community)
                 view.glyphImage = UIImage(systemName: "figure.stand")

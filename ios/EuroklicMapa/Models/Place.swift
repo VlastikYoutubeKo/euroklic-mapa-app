@@ -31,6 +31,22 @@ struct PlaceItem: Identifiable, Hashable, Codable {
     let note: String?
     /// Tvrzení zdroje o stavu místa (např. „v OpenStreetMap vedeno jako vyřazené“), ne potvrzené zavření.
     var statusText: String? = nil
+    /// Raw `amenity` from the feed; see `isAid`.
+    var amenity: String? = nil
+
+    /// Wheelchair platforms, lifts and accessible entrances arrive in the toilet feed but are not toilets.
+    var isAid: Bool {
+        guard !isPickup, let amenity else { return false }
+        return ["wheelchair_platform", "lift", "accessible_entrance"].contains(amenity)
+    }
+
+    var aidLabel: String {
+        switch amenity {
+        case "lift": return L("Výtah")
+        case "accessible_entrance": return L("Bezbariérový vstup")
+        default: return L("Plošina")
+        }
+    }
 
     var favoriteKey: String { "\(isPickup ? "pp" : "wc")_\(id)" }
     var coordinate: CLLocationCoordinate2D {
@@ -50,6 +66,14 @@ struct PlaceItem: Identifiable, Hashable, Codable {
         case "CZ": return L("Česko")
         case "SK": return L("Slovensko")
         default: return L("Zahraničí (\(country.uppercased()))")
+        }
+    }
+
+    static func aidTitle(_ amenity: String?) -> String {
+        switch amenity {
+        case "lift": return L("Výtah")
+        case "accessible_entrance": return L("Bezbariérový vstup")
+        default: return L("Plošina")
         }
     }
 

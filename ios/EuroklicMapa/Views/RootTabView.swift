@@ -4,6 +4,7 @@ import SwiftUI
 struct RootTabView: View {
     @AppStorage("last_seen_version") private var lastSeenVersion = ""
     @State private var whatsNew: ChangelogEntry?
+    @State private var announcements = AnnouncementStore()
 
     @AppStorage(AppMode.storageKey) private var mode: AppMode = .euroklic
 
@@ -26,6 +27,12 @@ struct RootTabView: View {
                 .transition(.opacity)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let notice = announcements.current {
+                AnnouncementBanner(announcement: notice) { announcements.dismiss(notice.id) }
+            }
+        }
+        .task { await announcements.refresh() }
         .animation(.easeInOut(duration: 0.25), value: mode)
         .sheet(item: $whatsNew) { WhatsNewSheet(entry: $0) }
         .onAppear(perform: checkWhatsNew)

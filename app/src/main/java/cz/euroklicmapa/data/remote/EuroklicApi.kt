@@ -2,6 +2,7 @@ package cz.euroklicmapa.data.remote
 
 import cz.euroklicmapa.data.model.AdminListResponse
 import cz.euroklicmapa.data.model.ApiResult
+import cz.euroklicmapa.data.model.AnnouncementsResponse
 import cz.euroklicmapa.data.model.AppPlaceProperties
 import cz.euroklicmapa.data.model.CommentsResponse
 import cz.euroklicmapa.data.model.FeatureCollection
@@ -43,6 +44,10 @@ interface EuroklicApi {
      */
     @GET("api_app_places.php")
     suspend fun appPlaces(@Query("category") category: String? = null): FeatureCollection<AppPlaceProperties>
+
+    /** Author notices, no account needed; `platform` ∈ android|ios|web. */
+    @GET("api_announcements.php")
+    suspend fun announcements(@Query("platform") platform: String): AnnouncementsResponse
 
     /** Hands back a CSRF token bound to the anonymous PHP session (needs a persistent CookieJar). */
     @GET("api_csrf.php")

@@ -124,6 +124,7 @@ fun ListScreen(
                     CategoryChip(t("Vše"), category == PlaceCategory.ALL) { viewModel.setCategory(PlaceCategory.ALL) }
                     CategoryChip(t("Toalety"), category == PlaceCategory.TOILET) { viewModel.setCategory(PlaceCategory.TOILET) }
                     CategoryChip(t("Výdejní místa"), category == PlaceCategory.PICKUP) { viewModel.setCategory(PlaceCategory.PICKUP) }
+                    CategoryChip(t("Plošiny a výtahy"), category == PlaceCategory.RAMP) { viewModel.setCategory(PlaceCategory.RAMP) }
                 }
                 FilterChip(
                     selected = filters.activeCount > 0,

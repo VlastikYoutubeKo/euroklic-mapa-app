@@ -79,6 +79,8 @@ val DarkOnTertiaryContainer = Color(0xFFC8F0DC)
 val ColorOfficial = Color(0xFF3B82F6)   // source == "cd"
 val ColorCommunity = Color(0xFFF59E0B)  // osm / mapotic / user
 val ColorPickup = Color(0xFF64748B)
+/** Wheelchair platforms / lifts: teal, deliberately unlike the blue/amber toilet dots. */
+val ColorAid = Color(0xFF0F766E)
 
 /** `"cd"` → true (official); everything else → community. Matches backend `source_group`. */
 fun isOfficialSource(source: String?): Boolean = source?.lowercase() == "cd"

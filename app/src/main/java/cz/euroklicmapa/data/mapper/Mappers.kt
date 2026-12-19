@@ -33,6 +33,7 @@ fun Feature<WcProperties>.toEntity(): WcLocationEntity = WcLocationEntity(
     floorPlanUrl = properties.floor_plan_url,
     longitude = lon(),
     latitude = lat(),
+    amenity = properties.amenity,
 )
 
 fun Feature<PickupPointProperties>.toEntity(): PickupPointEntity = PickupPointEntity(

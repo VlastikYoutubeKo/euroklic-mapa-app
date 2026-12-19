@@ -154,6 +154,12 @@ struct DetailView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            if place.isAid {
+                Text(L("\(place.aidLabel) – není to toaleta. Místo je jen ze seznamu, jeho stav nikdo neověřil."))
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 2)
+            }
             if let badge = currentBadge {
                 Text(badge)
                     .font(.subheadline)
@@ -503,7 +509,7 @@ struct DetailView: View {
     // MARK: - Data
 
     private var subtitle: String {
-        let kind = place.isPickup ? L("Výdejní místo Euroklíče") : L("Bezbariérové WC")
+        let kind = place.isPickup ? L("Výdejní místo Euroklíče") : (place.isAid ? place.aidLabel : L("Bezbariérové WC"))
         return "\(kind) · \(place.sourceLabel)"
     }
 

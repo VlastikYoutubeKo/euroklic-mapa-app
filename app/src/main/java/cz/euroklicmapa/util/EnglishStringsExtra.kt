@@ -187,4 +187,12 @@ internal val ENGLISH_EXTRA: Map<String, String> = mapOf(
     "%s č. %s" to "%s no. %s",
     "ev. č. %s" to "fleet no. %s",
     "Hledat zastávku nebo vozidlo" to "Search stop or vehicle",
+    "Plošiny a výtahy" to "Platforms and lifts",
+    "Výtah" to "Lift",
+    "Plošina" to "Wheelchair platform",
+    "Bezbariérový vstup" to "Accessible entrance",
+    "%s – není to toaleta. Místo je jen ze seznamu, jeho stav nikdo neověřil." to "%s – this is not a toilet. It is only listed, nobody has checked it.",
+    "Oznámení" to "Notice",
+    "Zavřít oznámení" to "Dismiss notice",
+    "Více" to "More",
 )

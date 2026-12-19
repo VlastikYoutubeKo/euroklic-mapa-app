@@ -29,6 +29,7 @@ enum class AnalyticsEvent(val wire: String) {
     COMMENT_ADD("comment_add"),
     REPORT("report"),
     MODE_DEPARTURES("mode_departures"),
+    ANNOUNCEMENT_VIEW("announcement_view"),
 }
 
 /**

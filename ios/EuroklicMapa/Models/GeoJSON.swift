@@ -50,6 +50,8 @@ struct WcProperties: Decodable {
     let status: String?
     /// Czech text for `osm_disused`, otherwise null.
     let status_text: String?
+    /// `wheelchair_platform | lift | accessible_entrance` for aids that share the toilet feed.
+    let amenity: String?
 }
 
 // MARK: - Pickup points (`api_pickup_points.php`)

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbUpOffAlt
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Wc
+import androidx.compose.material.icons.rounded.Accessible
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -114,6 +115,8 @@ import cz.euroklicmapa.ui.viewmodel.DetailState
 import cz.euroklicmapa.ui.viewmodel.DetailViewModel
 import cz.euroklicmapa.ui.viewmodel.DetailViewModelFactory
 import cz.euroklicmapa.util.OpenState
+import cz.euroklicmapa.util.accessAidLabel
+import cz.euroklicmapa.util.isAccessAid
 import cz.euroklicmapa.util.PlaceStatus
 import cz.euroklicmapa.util.countryName
 import cz.euroklicmapa.util.distanceBetween
@@ -367,7 +370,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun Hero(photoUrl: String?, isPickup: Boolean, name: String?, onPhotoClick: (() -> Unit)? = null) {
+private fun Hero(photoUrl: String?, isPickup: Boolean, name: String?, onPhotoClick: (() -> Unit)? = null, isAid: Boolean = false) {
     Box(modifier = Modifier.fillMaxWidth().height(if (photoUrl.isNullOrBlank()) 168.dp else 240.dp)) {
         if (!photoUrl.isNullOrBlank()) {
             AsyncImage(
@@ -395,7 +398,7 @@ private fun Hero(photoUrl: String?, isPickup: Boolean, name: String?, onPhotoCli
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (isPickup) Icons.Rounded.Directions else Icons.Rounded.Wc,
+                    if (isPickup) Icons.Rounded.Directions else if (isAid) Icons.Rounded.Accessible else Icons.Rounded.Wc,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.55f),
                     modifier = Modifier.size(56.dp),
@@ -523,6 +526,7 @@ private fun WcBody(
         isPickup = false,
         name = wc.name,
         onPhotoClick = if (hasPhoto) ({ showPhotoViewer = true }) else null,
+        isAid = isAccessAid(wc.amenity),
     )
     if (showPhotoViewer && hasPhoto) {
         PhotoViewerDialog(
@@ -537,6 +541,13 @@ private fun WcBody(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(wc.name, style = MaterialTheme.typography.headlineMedium, color = EuroklicTheme.extended.textStrong)
+        if (isAccessAid(wc.amenity)) {
+            Text(
+                t("%s – není to toaleta. Místo je jen ze seznamu, jeho stav nikdo neověřil.", accessAidLabel(wc.amenity)),
+                style = MaterialTheme.typography.bodyLarge,
+                color = EuroklicTheme.extended.textStrong,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SourceBadge(source = wc.source, isPickup = false)
             StatusBadge(likes = wc.likes, dislikes = wc.dislikes, isCd = wc.source == "cd")

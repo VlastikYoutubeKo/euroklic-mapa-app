@@ -7,6 +7,7 @@ import cz.euroklicmapa.data.location.LocationRepository
 import cz.euroklicmapa.data.remote.GeocodingRepository
 import cz.euroklicmapa.data.repository.EuroklicRepository
 import cz.euroklicmapa.ui.map.MapMarker
+import cz.euroklicmapa.util.isAccessAid
 import cz.euroklicmapa.util.placeStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,7 +57,13 @@ class MapViewModel(
         repository.getPickupPoints(),
         _category,
     ) { locations, pickupPoints, category ->
-        val wc = if (category == PlaceCategory.PICKUP) emptyList() else locations.map {
+        val wc = if (category == PlaceCategory.PICKUP) emptyList() else locations.filter {
+            when (category) {
+                PlaceCategory.TOILET -> !isAccessAid(it.amenity)
+                PlaceCategory.RAMP -> isAccessAid(it.amenity)
+                else -> true
+            }
+        }.map {
             MapMarker(
                 id = "wc_${it.id}",
                 position = GeoPoint(it.latitude, it.longitude),
@@ -66,9 +73,10 @@ class MapViewModel(
                 status = placeStatus(it.source, it.likes, it.dislikes, it.lastVerified),
                 likes = it.likes,
                 dislikes = it.dislikes,
+                isAid = isAccessAid(it.amenity),
             )
         }
-        val pp = if (category == PlaceCategory.TOILET) emptyList() else pickupPoints.map {
+        val pp = if (category == PlaceCategory.TOILET || category == PlaceCategory.RAMP) emptyList() else pickupPoints.map {
             MapMarker("pp_${it.id}", GeoPoint(it.latitude, it.longitude), it.orgName, true, precision = it.precision)
         }
         wc + pp
@@ -118,7 +126,7 @@ class MapViewModel(
                 _nearestResult.value = NearestResult.NoLocation
                 return@refresh
             }
-            val nearest = markers.value.minByOrNull { it.position.distanceToAsDouble(point) }
+            val nearest = markers.value.filter { !it.isAid || _category.value == PlaceCategory.RAMP }.minByOrNull { it.position.distanceToAsDouble(point) }
             if (nearest == null) {
                 _nearestResult.value = NearestResult.NoPlaces
             } else {

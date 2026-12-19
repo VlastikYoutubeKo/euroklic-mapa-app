@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncMetadataEntity::class,
         FavoriteEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class EuroklicDatabase : RoomDatabase() {
@@ -107,6 +107,13 @@ abstract class EuroklicDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE locations ADD COLUMN photoAuthor TEXT")
                 db.execSQL("ALTER TABLE favorites ADD COLUMN photoAuthor TEXT")
+            }
+        }
+
+        /** `amenity` on locations — lets the app tell wheelchair platforms/lifts from toilets. */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE locations ADD COLUMN amenity TEXT")
             }
         }
     }

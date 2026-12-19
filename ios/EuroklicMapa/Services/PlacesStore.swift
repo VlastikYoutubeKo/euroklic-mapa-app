@@ -64,7 +64,7 @@ final class PlacesStore: ObservableObject {
                 return PlaceItem(
                     id: p.id,
                     isPickup: false,
-                    name: (p.name?.isEmpty == false) ? p.name! : L("Bezbariérové WC"),
+                    name: (p.name?.isEmpty == false) ? p.name! : (["wheelchair_platform", "lift", "accessible_entrance"].contains(p.amenity ?? "") ? PlaceItem.aidTitle(p.amenity) : L("Bezbariérové WC")),
                     subtitle: nil,
                     latitude: lat,
                     longitude: lon,
@@ -85,6 +85,7 @@ final class PlacesStore: ObservableObject {
                     description: p.description,
                     note: p.note,
                     statusText: p.status == "osm_disused" ? p.status_text : nil,
+                    amenity: p.amenity,
                 )
             }
         } catch {
@@ -154,31 +155,42 @@ final class PlacesStore: ObservableObject {
     // MARK: - Derived
 
     enum Category: String, CaseIterable, Identifiable {
-        case all, toilet, pickup
+        case all, toilet, pickup, aid
         var id: String { rawValue }
         var label: String {
             switch self {
             case .all: return L("Vše")
             case .toilet: return L("Toalety")
             case .pickup: return L("Výdejní místa")
+            case .aid: return L("Plošiny a výtahy")
             }
         }
     }
 
     func flattened(category: Category, userLocation: CLLocation?) -> [PlaceItem] {
+        Self.flatten(wc: wc, pickups: pickups, category: category, userLocation: userLocation)
+    }
+
+    nonisolated static func flatten(wc: [PlaceItem], pickups: [PlaceItem], category: Category, userLocation: CLLocation?) -> [PlaceItem] {
         var items: [PlaceItem] = []
-        if category != .pickup { items += wc }
-        if category != .toilet { items += pickups }
+        switch category {
+        case .all: items = wc + pickups
+        case .toilet: items = wc.filter { !$0.isAid }
+        case .pickup: items = pickups
+        case .aid: items = wc.filter { $0.isAid }
+        }
         if let userLocation {
-            return items.sorted {
-                distance(from: $0, to: userLocation) < distance(from: $1, to: userLocation)
+            func d(_ i: PlaceItem) -> CLLocationDistance {
+                userLocation.distance(from: CLLocation(latitude: i.latitude, longitude: i.longitude))
             }
+            return items.sorted { d($0) < d($1) }
         }
         return items.sorted { $0.name.lowercased() < $1.name.lowercased() }
     }
 
     func nearest(to location: CLLocation, category: Category = .all) -> PlaceItem? {
-        flattened(category: category, userLocation: location).first
+        // An aid is never offered as the nearest toilet unless the user filtered for aids.
+        flattened(category: category, userLocation: location).first { category == .aid || !$0.isAid }
     }
 
     func distance(from item: PlaceItem, to location: CLLocation) -> CLLocationDistance {

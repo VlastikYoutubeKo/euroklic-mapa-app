@@ -7,6 +7,10 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.4 — 2026-12-19
+- Plošiny, výtahy a bezbariérové vstupy se už neukazují jako toalety. Mají vlastní filtr „Plošiny a výtahy“, vlastní zelenomodrou značku a detail jasně říká, že to není toaleta a že místo nikdo neověřil. „Nejbližší toaleta“ je nikdy nevybere.
+- Oznámení od autora: když se změní něco důležitého (třeba se přeruší rozdávání klíčů), nahoře v aplikaci se ukáže oznámení, které jde zavřít. Zavřené oznámení se už neukáže znovu.
+
 ## 1.7.3 — 2026-12-19
 - Přehlednější obrazovky: na obou mapách je nahoře vlevo stejný přepínač „Toalety | Odjezdy“, takže je vidět, ve kterém režimu jste.
 - Detail místa: jedno hlavní tlačítko místo dvou. Když se dá dojít pěšky, je to „Pěšky“; jinak „Spojení MHD“. Druhá možnost zůstává jako méně výrazné tlačítko a vzdálenost se už neopakuje.

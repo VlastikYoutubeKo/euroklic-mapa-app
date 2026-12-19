@@ -70,7 +70,7 @@ struct PlaceRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Circle()
-                .fill(place.isPickup ? Theme.pickup : (place.isOfficialSource ? Theme.official : Theme.community))
+                .fill(place.isPickup ? Theme.pickup : (place.isAid ? Theme.aid : (place.isOfficialSource ? Theme.official : Theme.community)))
                 .frame(width: 12, height: 12)
                 .opacity(place.status == .reported ? 0.45 : 1)
 

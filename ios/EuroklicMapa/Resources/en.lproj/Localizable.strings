@@ -574,3 +574,11 @@
 "Hledat zastávku nebo vozidlo" = "Search stop or vehicle";
 "zapnuto" = "on";
 "vypnuto" = "off";
+"Výtah" = "Lift";
+"Plošina" = "Wheelchair platform";
+"Bezbariérový vstup" = "Accessible entrance";
+"Plošiny a výtahy" = "Platforms and lifts";
+"%@ – není to toaleta. Místo je jen ze seznamu, jeho stav nikdo neověřil." = "%@ – this is not a toilet. It is only listed, nobody has checked it.";
+"Oznámení" = "Notice";
+"Zavřít oznámení" = "Dismiss notice";
+"Více informací" = "More information";

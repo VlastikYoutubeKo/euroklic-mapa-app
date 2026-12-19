@@ -24,7 +24,9 @@ data class WcLocationEntity(
     val country: String?,
     val floorPlanUrl: String?,
     val longitude: Double,
-    val latitude: Double
+    val latitude: Double,
+    /** `platform` / `lift` / `entrance` aids come through the same feed as toilets; see [isAccessAid]. */
+    val amenity: String? = null,
 )
 
 @Entity(tableName = "pickup_points")

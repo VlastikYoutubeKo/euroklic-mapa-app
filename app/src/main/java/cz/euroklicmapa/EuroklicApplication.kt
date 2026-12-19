@@ -82,6 +82,9 @@ class EuroklicApplication : Application(), ImageLoaderFactory {
     lateinit var api: EuroklicApi
         private set
 
+    val announcementRepository: cz.euroklicmapa.data.announcements.AnnouncementRepository by lazy {
+        cz.euroklicmapa.data.announcements.AnnouncementRepository(applicationContext, api, appScope)
+    }
     val geocodingRepository: GeocodingRepository by lazy { GeocodingRepository() }
     val themeRepository: ThemeRepository by lazy { ThemeRepository(applicationContext) }
     val notificationPrefs: NotificationPrefs by lazy { NotificationPrefs(applicationContext) }
@@ -153,6 +156,7 @@ class EuroklicApplication : Application(), ImageLoaderFactory {
                 EuroklicDatabase.MIGRATION_7_8,
                 EuroklicDatabase.MIGRATION_8_9,
                 EuroklicDatabase.MIGRATION_9_10,
+                EuroklicDatabase.MIGRATION_10_11,
             )
             // Fallback for the un-migrated v1/v2/v3 gaps; from v4 on `favorites` is preserved.
             .fallbackToDestructiveMigration(dropAllTables = true)

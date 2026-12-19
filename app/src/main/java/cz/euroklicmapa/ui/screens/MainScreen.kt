@@ -1,7 +1,15 @@
 package cz.euroklicmapa.ui.screens
 
 import cz.euroklicmapa.data.prefs.WhatsNewPrefs
+import cz.euroklicmapa.ui.components.AnnouncementBanner
 import cz.euroklicmapa.ui.components.ChangelogDialog
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import cz.euroklicmapa.util.Changelog
 import cz.euroklicmapa.util.ChangelogEntry
 import cz.euroklicmapa.util.appVersionName
@@ -19,7 +27,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaul
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -148,6 +158,22 @@ fun MainScreen() {
             )
         },
     ) {
+        val announcements by app.announcementRepository.visible.collectAsState(initial = emptyList())
+        LaunchedEffect(Unit) { app.announcementRepository.refresh() }
+        val topLevel = backStack.lastOrNull().let {
+            it is Destinations.Map || it is Destinations.List || it is Destinations.Favorites || it is Destinations.More
+        }
+        val notice = announcements.firstOrNull()?.takeIf { topLevel }
+        Column(modifier = Modifier.fillMaxSize()) {
+        if (notice != null) {
+            AnnouncementBanner(
+                announcement = notice,
+                onDismiss = { app.announcementRepository.dismiss(notice.id) },
+                onViewed = app.announcementRepository::trackViewed,
+                modifier = Modifier.statusBarsPadding(),
+            )
+        }
+        Box(modifier = Modifier.weight(1f).then(if (notice != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
         NavDisplay(
             backStack = backStack,
             // Default decorators don't scope ViewModels per entry; without this every Detail
@@ -225,6 +251,8 @@ fun MainScreen() {
 
                 else -> NavEntry(key) { Text(t("Neznámý cíl")) }
             }
+        }
+        }
         }
     }
 }

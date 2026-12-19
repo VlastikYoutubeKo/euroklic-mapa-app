@@ -258,10 +258,13 @@ struct MapScreen: View {
 
     private var categoryChips: some View {
         HStack(spacing: 6) {
-            ForEach(PlacesStore.Category.allCases) { c in
-                MapChip(title: c.label, isOn: category == c) { category = c }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(PlacesStore.Category.allCases) { c in
+                        MapChip(title: c.label, isOn: category == c) { category = c }
+                    }
+                }
             }
-            Spacer()
             if refreshing { ProgressView().padding(8).background(Circle().fill(.thinMaterial)) }
         }
         .padding(.horizontal)
@@ -403,8 +406,8 @@ struct NearbyPanel: View {
                         if dynamicTypeSize.isAccessibilitySize {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(alignment: .top, spacing: 10) {
-                                    Image(systemName: item.isPickup ? "shippingbox.fill" : "figure.stand")
-                                        .foregroundStyle(Theme.tint)
+                                    Image(systemName: item.isPickup ? "shippingbox.fill" : (item.isAid ? (item.amenity == "lift" ? "arrow.up.arrow.down" : "figure.roll") : "figure.stand"))
+                                        .foregroundStyle(item.isAid ? Theme.aid : Theme.tint)
                                         .frame(width: 24)
                                     Text(item.name).multilineTextAlignment(.leading)
                                 }
@@ -417,8 +420,8 @@ struct NearbyPanel: View {
                             .padding(.vertical, 8)
                         } else {
                             HStack(spacing: 10) {
-                                Image(systemName: item.isPickup ? "shippingbox.fill" : "figure.stand")
-                                    .foregroundStyle(Theme.tint)
+                                Image(systemName: item.isPickup ? "shippingbox.fill" : (item.isAid ? (item.amenity == "lift" ? "arrow.up.arrow.down" : "figure.roll") : "figure.stand"))
+                                    .foregroundStyle(item.isAid ? Theme.aid : Theme.tint)
                                     .frame(width: 24)
                                 Text(item.name).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 8)

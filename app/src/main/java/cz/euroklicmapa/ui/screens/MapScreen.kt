@@ -11,6 +11,8 @@ import android.Manifest
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -508,10 +510,14 @@ private fun CategoryChipRow(category: PlaceCategory, onSelect: (PlaceCategory) -
     // own — a light border for the unselected ones keeps them legible over the map tiles,
     // and the selected chip uses the same brandButton blue as the FAB/Navigate CTA elsewhere,
     // instead of a pale primaryContainer that barely showed which filter was active.
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         cz.euroklicmapa.ui.components.MapFilterChip(t("Vše"), category == PlaceCategory.ALL) { onSelect(PlaceCategory.ALL) }
         cz.euroklicmapa.ui.components.MapFilterChip(t("Toalety"), category == PlaceCategory.TOILET) { onSelect(PlaceCategory.TOILET) }
         cz.euroklicmapa.ui.components.MapFilterChip(t("Výdejní místa"), category == PlaceCategory.PICKUP) { onSelect(PlaceCategory.PICKUP) }
+        cz.euroklicmapa.ui.components.MapFilterChip(t("Plošiny a výtahy"), category == PlaceCategory.RAMP) { onSelect(PlaceCategory.RAMP) }
     }
 }
 

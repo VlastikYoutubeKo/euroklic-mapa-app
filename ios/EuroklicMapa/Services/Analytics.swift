@@ -11,6 +11,7 @@ enum AnalyticsEvent: String {
     case commentAdd = "comment_add"
     case report
     case modeDeparture = "mode_departures"
+    case announcementView = "announcement_view"
 }
 
 /// Voluntary, anonymous usage counters. **Off by default**: nothing is sent unless the user turns on

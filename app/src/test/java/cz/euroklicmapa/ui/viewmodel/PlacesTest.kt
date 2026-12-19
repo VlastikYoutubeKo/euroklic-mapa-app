@@ -30,6 +30,7 @@ class PlacesTest {
         country: String? = null,
         lat: Double = 50.0,
         lon: Double = 14.0,
+        amenity: String? = null,
     ) = WcLocationEntity(
         id = id,
         name = name,
@@ -51,6 +52,7 @@ class PlacesTest {
         floorPlanUrl = null,
         longitude = lon,
         latitude = lat,
+        amenity = amenity,
     )
 
     private fun pickup(
@@ -369,5 +371,21 @@ class PlacesTest {
             3,
             PlaceFilters(statuses = setOf(StatusFilter.VERIFIED, StatusFilter.REPORTED), maxDistanceMeters = 500.0).activeCount,
         )
+    }
+
+    @Test
+    fun accessAidsAreKeptOutOfToiletsAndListedOnTheirOwn() {
+        val places = listOf(wc(1), wc(2, amenity = "wheelchair_platform"), wc(3, amenity = "lift"))
+        val ids = { c: PlaceCategory -> flattenPlaces(places, emptyList(), null, c).map { it.id }.sorted() }
+        assertEquals(listOf(1), ids(PlaceCategory.TOILET))
+        assertEquals(listOf(2, 3), ids(PlaceCategory.RAMP))
+        assertEquals(listOf(1, 2, 3), ids(PlaceCategory.ALL))
+        assertTrue(flattenPlaces(places, emptyList(), null, PlaceCategory.ALL).first { it.id == 3 }.isAid)
+    }
+
+    @Test
+    fun unnamedAidGetsItsOwnTitleNotToilet() {
+        val item = flattenPlaces(listOf(wc(5, name = "", amenity = "lift")), emptyList(), null, PlaceCategory.ALL).single()
+        assertEquals("Výtah", item.title)
     }
 }

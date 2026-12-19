@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import cz.euroklicmapa.ui.theme.ColorAid
 import cz.euroklicmapa.ui.theme.ColorPickup
 import cz.euroklicmapa.ui.theme.EuroklicTheme
 import cz.euroklicmapa.ui.theme.isOfficialSource
@@ -52,6 +53,7 @@ data class MapMarker(
     val status: cz.euroklicmapa.util.PlaceStatus? = null,
     val likes: Int = 0,
     val dislikes: Int = 0,
+    val isAid: Boolean = false,
 )
 
 /** A camera position the caller can persist (e.g. via `rememberSaveable`) and restore. */
@@ -401,6 +403,7 @@ private fun drawIndividual(mv: MapView, list: List<MapMarker>, s: RenderState) {
             val g = if (isOfficialSource(m.source)) "off" else "com"
             when {
                 m.isPickup -> "pickup" + (if (m.precision == "approx") "_approx" else "")
+                m.isAid -> "aid"
                 m.status?.isHollow == true -> "hollow_$g"
                 m.status?.hasRing == true -> "ring_$g"
                 else -> "plain_$g"
@@ -416,6 +419,17 @@ private fun drawIndividual(mv: MapView, list: List<MapMarker>, s: RenderState) {
                         mv, group, SimpleFastPointOverlayOptions.Shape.SQUARE,
                         radius = if (approx) r(6f) else r(8f),
                         paint = fill(ColorPickup.toArgb(), if (approx) 150 else 255), clickable = false,
+                    ) {}
+                }
+                m.isAid -> {
+                    // Teal ring-and-core, bigger than an unverified toilet dot: not a toilet.
+                    addPoints(
+                        mv, group, SimpleFastPointOverlayOptions.Shape.CIRCLE, radius = r(10f),
+                        paint = fill(android.graphics.Color.WHITE), clickable = false,
+                    ) {}
+                    addPoints(
+                        mv, group, SimpleFastPointOverlayOptions.Shape.CIRCLE, radius = r(7f),
+                        paint = fill(ColorAid.toArgb()), clickable = false,
                     ) {}
                 }
                 key.startsWith("hollow") -> addPoints(
@@ -451,7 +465,7 @@ private fun drawIndividual(mv: MapView, list: List<MapMarker>, s: RenderState) {
         list.firstOrNull { it.id == id }?.let { sel ->
             val shape = if (sel.isPickup) SimpleFastPointOverlayOptions.Shape.SQUARE
             else SimpleFastPointOverlayOptions.Shape.CIRCLE
-            val core = if (sel.isPickup) ColorPickup.toArgb() else sourceColor(sel.source).toArgb()
+            val core = if (sel.isPickup) ColorPickup.toArgb() else if (sel.isAid) ColorAid.toArgb() else sourceColor(sel.source).toArgb()
             addPoints(mv, listOf(sel), shape, radius = r(17f), paint = fill(s.highlightArgb, 70), clickable = false) {}
             addPoints(mv, listOf(sel), shape, radius = r(12f), paint = fill(android.graphics.Color.WHITE), clickable = false) {}
             addPoints(mv, listOf(sel), shape, radius = r(9f), paint = fill(core), clickable = false) {}

@@ -25,6 +25,8 @@ enum Theme {
     static let community = Color(hex: 0xF59E0B)
     /// Pickup points (slate square).
     static let pickup = Color(hex: 0x64748B)
+    /// Wheelchair platforms / lifts (teal, unlike the blue/amber toilet dots).
+    static let aid = Color(hex: 0x0F766E)
     /// "Reported not working" accent.
     static let accent = Color(hex: 0xF59E0B)
     static let success = Color(hex: 0x16A34A)
