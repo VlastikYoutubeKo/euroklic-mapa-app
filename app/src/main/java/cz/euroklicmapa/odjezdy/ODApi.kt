@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 /** Failure of an Odjezdy request; [message] is shown to the user via `t()` at the call site. */
 sealed class ODError : Exception() {
     object Offline : ODError()
+    /** Connected, but no answer in time (a stop asked for the first time can take the server 15 s and more). */
+    object Slow : ODError()
     data class RateLimited(val untilMillis: Long) : ODError()
     data class Server(val code: Int) : ODError()
     object BadData : ODError()
@@ -67,6 +69,8 @@ class ODApi(
                     if (ttlMs > 0) synchronized(cache) { cache[key] = now to body }
                     body
                 }
+            } catch (e: java.io.InterruptedIOException) {
+                throw ODError.Slow
             } catch (e: IOException) {
                 throw ODError.Offline
             }

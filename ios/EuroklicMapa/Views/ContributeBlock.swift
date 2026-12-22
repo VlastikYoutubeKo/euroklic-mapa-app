@@ -6,7 +6,11 @@ import UIKit
 /// Vše vyžaduje přihlášení (nepřihlášenému se nabídne přihlášení) a jde do moderace.
 struct ContributeBlock: View {
     @EnvironmentObject private var auth: AuthSession
+    /// `.photo` = just the big "Přidat fotku" button (under the vote buttons); `.rest` = comment + report rows.
+    enum Style { case photo, rest }
+
     let place: PlaceItem
+    var style: Style = .rest
     var onToast: (ToastItem) -> Void = { _ in }
 
     @State private var showPhotoSource = false
@@ -19,13 +23,30 @@ struct ContributeBlock: View {
     @State private var showLoginPrompt = false
     @State private var uploading = false
 
-    var body: some View {
+    @ViewBuilder
+    private var content: some View {
+        if style == .photo {
+            Button { requireLogin { showPhotoSource = true } } label: {
+                HStack(spacing: 8) {
+                    if uploading { ProgressView() } else { Image(systemName: "camera") }
+                    Text(uploading ? L("Odesílám fotku…") : L("Přidat fotku"))
+                }
+                .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle(radius: 14))
+            .tint(Theme.brand)
+            .disabled(uploading)
+        } else {
+            restContent
+        }
+    }
+
+    private var restContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Přispějte").font(.title2.bold())
 
             VStack(spacing: 0) {
-                row(L("Přidat fotku"), systemImage: "camera") { requireLogin { showPhotoSource = true } }
-                Divider().padding(.leading, 14)
                 row(L("Přidat komentář"), systemImage: "text.bubble") { requireLogin { showComposer = true } }
                 Divider().padding(.leading, 14)
                 row(L("Nahlásit problém"), systemImage: "exclamationmark.bubble") { requireLogin { showReport = true } }
@@ -40,10 +61,14 @@ struct ContributeBlock: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Text("Fotky, komentáře i hlášení nejdřív schvaluje moderátor.")
+            Text("Fotky a komentáře nejdřív schvaluje moderátor.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    var body: some View {
+        content
         .confirmationDialog("Přidat fotku", isPresented: $showPhotoSource, titleVisibility: .visible) {
             if CameraPicker.isAvailable {
                 Button("Vyfotit") { showCamera = true }
@@ -73,7 +98,7 @@ struct ContributeBlock: View {
             Button("Přihlásit se") { auth.login() }
             Button("Zrušit", role: .cancel) {}
         } message: {
-            Text("Fotky, komentáře i hlášení posíláme moderátorům s vaším jménem, proto se nejdřív přihlaste.")
+            Text("Moderátoři u fotek, komentářů a hlášení vidí vaše jméno, proto se nejdřív přihlaste.")
         }
         .onChange(of: libraryItem) { item in
             guard let item else { return }
@@ -282,9 +307,15 @@ struct ReportSheet: View {
                         .textCase(nil)
                 }
 
-                Section("Poznámka (nepovinné)") {
+                Section {
                     TextField("Upřesnění pro moderátora", text: $note, axis: .vertical)
                         .lineLimit(3...6)
+                } header: {
+                    Text("Poznámka (nepovinné)")
+                } footer: {
+                    if reason?.isPublic == true {
+                        Text("Důvod se hned ukáže u místa, bez vašeho jména. Poznámku uvidí jen moderátor.")
+                    }
                 }
 
                 if let error {

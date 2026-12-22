@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -120,6 +121,7 @@ import org.osmdroid.views.MapView
 fun MapScreen(
     onMarkerClick: (String, String) -> Unit,
     onAddPlace: () -> Unit = {},
+    onOpenList: () -> Unit = {},
     viewModel: MapViewModel = viewModel(
         factory = with(LocalContext.current.applicationContext as EuroklicApplication) {
             MapViewModelFactory(repository, locationRepository, geocodingRepository)
@@ -141,6 +143,7 @@ fun MapScreen(
     val recenterTarget by viewModel.recenterTarget.collectAsStateWithLifecycle()
     val category by viewModel.category.collectAsStateWithLifecycle()
     val dataSync by viewModel.dataSync.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
     val searchError by viewModel.searchError.collectAsStateWithLifecycle()
@@ -230,7 +233,7 @@ fun MapScreen(
             text = {
                 Text(
                     t("Polohu použijeme jen k seřazení míst podle vzdálenosti a k vycentrování ") +
-                        t("mapy na vás. Nikam mimo appku ji neposíláme."),
+                        t("mapy na vás. Našemu serveru ji pošleme jen k vyhledání míst, zastávek a spojení ve vašem okolí."),
                 )
             },
             confirmButton = {
@@ -268,6 +271,8 @@ fun MapScreen(
                 NearbySheetList(
                     places = nearby,
                     hasLocation = userLocation != null,
+                    refreshing = refreshing,
+                    onAllowLocation = if (hasLocationPermission) null else ({ showRationale = true }),
                     onOpen = { item -> onMarkerClick(item.id.toString(), item.navType) },
                     onRetry = viewModel::retry,
                 )
@@ -303,22 +308,24 @@ fun MapScreen(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Same place as on the Odjezdy map: which mode you are in, one tap to the other.
-                cz.euroklicmapa.ui.components.ModeSwitchPill(cz.euroklicmapa.data.prefs.AppMode.EUROKLIC)
-                SearchField(
-                    value = query,
-                    onValueChange = viewModel::onSearchQueryChange,
-                    onSearch = {
-                        keyboard?.hide()
-                        viewModel.submitSearch()
-                    },
-                    onClear = { viewModel.onSearchQueryChange("") },
-                    loading = isSearching,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SearchField(
+                        value = query,
+                        onValueChange = viewModel::onSearchQueryChange,
+                        onSearch = {
+                            keyboard?.hide()
+                            viewModel.submitSearch()
+                        },
+                        onClear = { viewModel.onSearchQueryChange("") },
+                        loading = isSearching,
+                        modifier = Modifier.weight(1f),
+                    )
+                    cz.euroklicmapa.ui.components.MapListButton(onClick = onOpenList)
+                }
                 CategoryChipRow(category = category, onSelect = viewModel::setCategory)
                 searchError?.let { PillNotice(it) }
-                DataFreshnessBanner(dataSync)
+                // The very first download is in progress: that is not a failure yet.
+                if (dataSync != null || !refreshing) DataFreshnessBanner(dataSync)
             }
 
             Column(
@@ -476,7 +483,7 @@ private fun SearchField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            placeholder = { Text(t("Hledat adresu nebo místo")) },
+            placeholder = { Text(t("Hledat adresu"), maxLines = 1) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 when {
@@ -542,6 +549,8 @@ private fun PillNotice(text: String) {
 private fun NearbySheetList(
     places: List<PlaceListItem>,
     hasLocation: Boolean,
+    refreshing: Boolean,
+    onAllowLocation: (() -> Unit)?,
     onOpen: (PlaceListItem) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -550,9 +559,23 @@ private fun NearbySheetList(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        // Without a location the list is just alphabetical, so asking for it comes first.
+        if (onAllowLocation != null) {
+            item {
+                Button(
+                    onClick = onAllowLocation,
+                    shape = EuroklicTheme.shapes.pill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EuroklicTheme.extended.brandButton,
+                        contentColor = EuroklicTheme.extended.onBrandButton,
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text(t("Najít toalety poblíž mě")) }
+            }
+        }
+        if (places.isNotEmpty()) item {
             Text(
-                text = placesCount(places.size) + if (hasLocation) t(" v okolí") else "",
+                text = placesCount(places.size) + if (hasLocation) t(", nejbližší první") else "",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
@@ -573,7 +596,18 @@ private fun NearbySheetList(
                 onClick = { onOpen(item) },
             )
         }
-        if (places.isEmpty()) {
+        if (places.isEmpty() && refreshing) {
+            item {
+                Row(
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    Text(t("Stahuji místa…"), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else if (places.isEmpty()) {
             item {
                 Column(
                     modifier = Modifier.padding(vertical = 20.dp),

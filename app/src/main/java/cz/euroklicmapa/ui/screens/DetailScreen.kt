@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
@@ -88,6 +89,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -520,7 +522,10 @@ private fun WcBody(
     onReportProblem: (cz.euroklicmapa.data.model.ReportReason, String?, (Boolean) -> Unit) -> Unit,
 ) {
     var showPhotoViewer by remember { mutableStateOf(false) }
+    var showMore by rememberSaveable { mutableStateOf(false) }
+    var showWhy by rememberSaveable { mutableStateOf(false) }
     val hasPhoto = !wc.photoUrl.isNullOrBlank()
+    val isAid = isAccessAid(wc.amenity)
     Hero(
         photoUrl = wc.photoUrl,
         isPickup = false,
@@ -554,16 +559,34 @@ private fun WcBody(
             if (isForeignCountry(wc.country)) ForeignBadge(wc.country)
         }
 
-        // A15 — moved up next to the status badge it summarizes: the old bottom-of-screen spot
-        // (after photo/map/hours/description/comments) buried the one action this app is for.
+        cz.euroklicmapa.data.model.ReportReason.publicText(wc.activeReport)?.let { ActiveReportCard(it, wc.activeReportDate) }
+        AccessCard(requiresKey = wc.access == "eurokey", wheelchair = wc.wheelchair, isAid = isAid)
+        // NRZP and people write where exactly the place is; other sources only fill in boilerplate.
+        val describesPlace = wc.source == "nrzp" || wc.source == "user"
+        wc.description?.takeIf { describesPlace && it.isNotBlank() }?.let { Section(t("Kde to je"), it) }
+        OpeningHoursSection(hall = wc.openingHours, wc = wc.wcOpeningHours, isAid = isAid)
+
+        // The one thing this app asks of you: did it work? Big, plain buttons straight under
+        // the facts; everything else is one tap away behind "Více informací".
         VoteRow(
-            likes = wc.likes,
-            dislikes = wc.dislikes,
             myVote = myVote,
             voting = voting,
             message = message,
-            onVote = onVote,
+            isAid = isAid,
+            onVote = { like ->
+                onVote(like)
+                if (!like) showWhy = true
+            },
         )
+        if (showWhy) {
+            WhyNotDialog(
+                loggedIn = loggedIn,
+                sending = reportSending,
+                onPick = { reason -> onReportProblem(reason, null) { showWhy = false } },
+                onLogin = { showWhy = false; onRequestLogin() },
+                onDismiss = { showWhy = false },
+            )
+        }
         // A11 — you're literally standing at a place that's flagged as broken: nudge a re-check.
         val reported = remember(wc.source, wc.likes, wc.dislikes, wc.lastVerified) {
             placeStatus(wc.source, wc.likes, wc.dislikes, wc.lastVerified) == PlaceStatus.REPORTED
@@ -575,22 +598,37 @@ private fun WcBody(
             VerifyPresenceCard(voting = voting, onVote = onVote)
         }
 
-        AccessCard(requiresKey = wc.access == "eurokey", wheelchair = wc.wheelchair)
-        DistanceCard(GeoPoint(wc.latitude, wc.longitude), userLocation)
-        MiniMap(
-            lat = wc.latitude,
-            lon = wc.longitude,
-            modifier = Modifier.fillMaxWidth().height(140.dp).clip(EuroklicTheme.shapes.card),
-        )
-        TransitStopsCard(wc.latitude, wc.longitude, wc.name)
-        OpeningHoursSection(hall = wc.openingHours, wc = wc.wcOpeningHours)
-        wc.description?.takeIf { it.isNotBlank() }?.let {
-            Section(t("Popis"), prettifyDescription(it))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DetailActionButton(
+                icon = Icons.Rounded.AddAPhoto,
+                label = if (hasPhoto) t("Jiná fotka") else t("Přidat fotku"),
+                loading = photoUploading,
+                onClick = onAddPhoto,
+                modifier = Modifier.weight(1f),
+            )
+            DetailActionButton(
+                icon = Icons.Rounded.Info,
+                label = if (showMore) t("Méně informací") else t("Více informací"),
+                loading = false,
+                onClick = { showMore = !showMore },
+                modifier = Modifier.weight(1f),
+            )
         }
-        wc.note?.takeIf { it.isNotBlank() }?.let { Section(t("Poznámka"), it) }
-        wc.accessibilityNote?.takeIf { it.isNotBlank() }?.let { ExpandableSection(t("Přístupnost stanice"), it) }
-        wc.floorPlanUrl?.takeIf { it.isNotBlank() }?.let { FloorPlanSection(wc.id, it) }
-        AddPhotoRow(hasPhoto = hasPhoto, uploading = photoUploading, onClick = onAddPhoto)
+
+        if (showMore) {
+            DistanceCard(GeoPoint(wc.latitude, wc.longitude), userLocation)
+            MiniMap(
+                lat = wc.latitude,
+                lon = wc.longitude,
+                modifier = Modifier.fillMaxWidth().height(140.dp).clip(EuroklicTheme.shapes.card),
+            )
+            TransitStopsCard(wc.latitude, wc.longitude, wc.name)
+            wc.description?.takeIf { it.isNotBlank() && !describesPlace }?.let {
+                Section(t("Popis"), prettifyDescription(it))
+            }
+            wc.note?.takeIf { it.isNotBlank() }?.let { Section(t("Poznámka"), it) }
+            wc.accessibilityNote?.takeIf { it.isNotBlank() }?.let { ExpandableSection(t("Přístupnost stanice"), it) }
+            wc.floorPlanUrl?.takeIf { it.isNotBlank() }?.let { FloorPlanSection(wc.id, it) }
         // Provenance metadata is visually separated from the practical info above it.
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Section(t("Původní zdroj"), originalSourceLabel(wc.source))
@@ -622,6 +660,7 @@ private fun WcBody(
             onRequestLogin = onRequestLogin,
         )
         ReportLink(wc.webUrl)
+        }
     }
 }
 
@@ -696,54 +735,6 @@ private fun TransitStopsCard(lat: Double, lon: Double, name: String?) {
 }
 
 @Composable
-private fun AddPhotoRow(hasPhoto: Boolean, uploading: Boolean, onClick: () -> Unit) {
-    val label = if (hasPhoto) t("Navrhnout jinou fotku") else t("Přidat fotku")
-    Surface(
-        border = contrastBorder(),
-        onClick = { if (!uploading) onClick() },
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = EuroklicTheme.shapes.tile,
-        // One focus stop announced as a button; the two Texts below carry the label.
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { role = Role.Button },
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (uploading) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .semantics { contentDescription = t("Nahrávám fotku") },
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.AddAPhoto,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    t("Projde schválením moderátora."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ForeignBadge(country: String?) {
     Text(
         countryName(country),
@@ -758,8 +749,38 @@ private fun ForeignBadge(country: String?) {
 
 /** Merges the old separate KeyRequiredCard + WheelchairCard into one box — two stacked
  *  full-width cards for two one-line facts read as clutter; one card, two lines doesn't. */
+/** Someone logged in reported this place in the last 30 days; the server hides it when resolved. */
 @Composable
-private fun AccessCard(requiresKey: Boolean, wheelchair: String?) {
+private fun ActiveReportCard(text: String, date: String?) {
+    Surface(
+        border = contrastBorder(),
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = EuroklicTheme.shapes.tile,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                t("Nahlášeno: %s", text),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Text(
+                listOfNotNull(date?.let(::shortDate), t("od přihlášeného uživatele, neověřeno")).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+    }
+}
+
+/** "2026-12-22" → "22. 12. 2026"; anything else is dropped. */
+private fun shortDate(iso: String): String? {
+    val (y, m, d) = iso.split("-").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 } ?: return null
+    return "$d. $m. $y"
+}
+
+@Composable
+private fun AccessCard(requiresKey: Boolean, wheelchair: String?, isAid: Boolean) {
     val alternate = EuroklicTheme.variant != cz.euroklicmapa.data.prefs.DesignVariant.SOUCASNY
     val wheelchairLine = when (wheelchair) {
         "yes" -> t("Bezbariérový přístup do budovy: ano") to false
@@ -779,7 +800,7 @@ private fun AccessCard(requiresKey: Boolean, wheelchair: String?) {
         ) {
             if (requiresKey) {
                 Text(
-                    t("Zamčeno – pro vstup je nutný Euroklíč."),
+                    if (isAid) t("K použití potřebujete Euroklíč.") else t("Zamčeno – pro vstup je nutný Euroklíč."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = EuroklicTheme.extended.onKey,
                 )
@@ -979,6 +1000,13 @@ private fun ReportProblemDialog(
                     minLines = 2,
                     enabled = !sending,
                 )
+                if (reason?.isPublic == true) {
+                    Text(
+                        t("Důvod se hned ukáže u místa, bez vašeho jména. Poznámku uvidí jen moderátor."),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         },
         confirmButton = {
@@ -1234,11 +1262,22 @@ private fun Section(label: String, value: String?) {
  * změna…" tails a few cd.cz-sourced rows still carry.
  */
 @Composable
-private fun OpeningHoursSection(hall: String?, wc: String?) {
+private fun OpeningHoursSection(hall: String?, wc: String?, isAid: Boolean) {
     val cleanWc = sanitizeStationHours(wc)
     val cleanHall = sanitizeStationHours(hall)
     val showWc = cleanWc != null
-    val body = (cleanWc ?: cleanHall) ?: return
+    val body = cleanWc ?: cleanHall
+    if (body == null) {
+        // Say it, instead of leaving people to wonder whether they overlooked it.
+        if (!isAid) {
+            Text(
+                t("Otevírací dobu neznáme."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val label = if (showWc) t("OTEVÍRACÍ DOBA WC") else t("OTEVÍRACÍ DOBA STANICE")
 
     val state = remember(body) {
@@ -1355,27 +1394,71 @@ private fun CompactVoteButton(
     }
 }
 
+/** After "Nejde odemknout": which of three plain things happened. Sent as a problem report (login needed). */
+@Composable
+private fun WhyNotDialog(
+    loggedIn: Boolean,
+    sending: Boolean,
+    onPick: (cz.euroklicmapa.data.model.ReportReason) -> Unit,
+    onLogin: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val choices = listOf(
+        cz.euroklicmapa.data.model.ReportReason.KEY_BROKEN to t("Zamčeno, klíč nepomohl"),
+        cz.euroklicmapa.data.model.ReportReason.OUT_OF_ORDER to t("Mimo provoz"),
+        cz.euroklicmapa.data.model.ReportReason.NOT_FOUND to t("Toaleta tam není"),
+    )
+    AlertDialog(
+        onDismissRequest = { if (!sending) onDismiss() },
+        title = { Text(t("Co se stalo?")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (loggedIn) t("Váš hlas je započítaný. Když vyberete důvod, hned se ukáže u místa, bez vašeho jména.")
+                    else t("Váš hlas je započítaný. Důvod můžeme přijmout jen od přihlášených."),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (loggedIn) {
+                    choices.forEach { (reason, label) ->
+                        OutlinedButton(
+                            onClick = { onPick(reason) },
+                            enabled = !sending,
+                            shape = EuroklicTheme.shapes.tile,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) { Text(label, style = MaterialTheme.typography.titleSmall) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (!loggedIn) TextButton(onClick = onLogin) { Text(t("Přihlásit se")) }
+        },
+        dismissButton = {
+            TextButton(enabled = !sending, onClick = onDismiss) { Text(if (loggedIn) t("Přeskočit") else t("Hotovo")) }
+        },
+    )
+}
+
 @Composable
 private fun VoteRow(
-    likes: Int,
-    dislikes: Int,
     myVote: Boolean?,
     voting: Boolean,
     message: String?,
+    isAid: Boolean,
     onVote: (Boolean) -> Unit,
 ) {
     val ok = EuroklicTheme.extended.success
     val err = MaterialTheme.colorScheme.error
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            t("OVĚŘENÍ KOMUNITOU"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (isAid) t("Vyzkoušeli jste toto místo?") else t("Vyzkoušeli jste toto WC?"),
+            style = MaterialTheme.typography.titleMedium,
+            color = EuroklicTheme.extended.textStrong,
+            modifier = Modifier.semantics { heading() },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             VoteButton(
-                text = t("Funguje"),
-                count = likes,
+                text = if (isAid) t("Funguje") else t("Jde odemknout"),
                 tint = ok,
                 icon = Icons.Rounded.ThumbUpOffAlt,
                 iconSelected = Icons.Rounded.ThumbUp,
@@ -1385,8 +1468,7 @@ private fun VoteRow(
                 modifier = Modifier.weight(1f),
             )
             VoteButton(
-                text = t("Nefunguje"),
-                count = dislikes,
+                text = if (isAid) t("Nefunguje") else t("Nejde odemknout"),
                 tint = err,
                 icon = Icons.Rounded.ThumbDownOffAlt,
                 iconSelected = Icons.Rounded.ThumbDown,
@@ -1396,19 +1478,16 @@ private fun VoteRow(
                 modifier = Modifier.weight(1f),
             )
         }
-        Text(
-            message ?: t("Hlasování je anonymní. Změní stav místa i pro ostatní."),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (message != null) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val note = message ?: if (myVote != null) t("Děkujeme, váš hlas pomáhá dalším lidem.") else null
+        if (note != null) {
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
 @Composable
 private fun VoteButton(
     text: String,
-    count: Int,
     tint: Color,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconSelected: androidx.compose.ui.graphics.vector.ImageVector,
@@ -1417,41 +1496,58 @@ private fun VoteButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Neutral (outlined, no tint) until it means something — my vote, or someone already
-    // voted. A permanently red-tinted "Nefunguje · 0" read as a standing warning on places
-    // nobody has actually reported, which is what made this look unfinished/off.
-    val active = selected || count > 0
+    // Always visibly a button with an icon AND words (colour is never the only signal).
+    // Filled once it is my vote; otherwise a light tint of its colour.
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = EuroklicTheme.shapes.tile,
-        color = when {
-            selected -> tint
-            active -> tint.copy(alpha = 0.12f)
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-        },
+        color = if (selected) tint else tint.copy(alpha = 0.14f),
         contentColor = when {
             selected -> if (tint == EuroklicTheme.extended.success) EuroklicTheme.extended.onSuccess
                 else MaterialTheme.colorScheme.onError
-            active -> if (tint == EuroklicTheme.extended.success) EuroklicTheme.extended.verifiedText
-                else MaterialTheme.colorScheme.onErrorContainer
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.onSurface
         },
-        border = contrastBorder() ?: if (active) null else BorderStroke(EuroklicTheme.shapes.outlineWidth, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.height(52.dp),
+        border = contrastBorder() ?: if (selected) null else BorderStroke(EuroklicTheme.shapes.outlineWidth, tint.copy(alpha = 0.5f)),
+        modifier = modifier.heightIn(min = 60.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (selected) iconSelected else icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(6.dp))
-            Text(
-                "$text · $count",
-                style = MaterialTheme.typography.titleSmall,
-            )
+            Icon(if (selected) iconSelected else icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(text, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
+    }
+}
+
+/** Secondary action under the vote buttons ("Přidat fotku", "Více informací"): outlined, 52 dp tall. */
+@Composable
+private fun DetailActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    loading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = { if (!loading) onClick() },
+        shape = EuroklicTheme.shapes.tile,
+        modifier = modifier.heightIn(min = 52.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp).semantics { contentDescription = t("Nahrávám fotku") },
+            )
+        } else {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.size(8.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

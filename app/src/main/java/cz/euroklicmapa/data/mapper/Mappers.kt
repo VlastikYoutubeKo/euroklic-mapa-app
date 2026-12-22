@@ -34,6 +34,8 @@ fun Feature<WcProperties>.toEntity(): WcLocationEntity = WcLocationEntity(
     longitude = lon(),
     latitude = lat(),
     amenity = properties.amenity,
+    activeReport = properties.active_report?.reason,
+    activeReportDate = properties.active_report?.date,
 )
 
 fun Feature<PickupPointProperties>.toEntity(): PickupPointEntity = PickupPointEntity(

@@ -79,14 +79,14 @@ extension EuroklicAPI {
         let outcome = await perform(request)
         return translate(
             outcome,
-            okMessage: L("Díky, hlášení je odesláno. Prověří ho moderátor."),
+            okMessage: L("Děkujeme, hlášení jsme přijali."),
             fallback: L("Hlášení se nepodařilo odeslat."),
             byStatus: [
                 401: L("Přihlášení vypršelo. Přihlaste se prosím znovu."),
                 403: L("Přihlášení vypršelo. Přihlaste se prosím znovu."),
                 400: L("Hlášení se nepodařilo odeslat (zkontrolujte vyplněná pole)."),
                 404: L("Tohle místo se nepodařilo najít."),
-                409: L("Tohle už jste nahlásili — čeká to na vyřízení."),
+                409: L("Tohle místo jste už nahlásili."),
                 429: L("Za poslední hodinu jste toho nahlásili hodně. Zkuste to později."),
             ],
             serverTextFor: [400],

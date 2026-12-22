@@ -7,12 +7,35 @@ struct MoreView: View {
     @AppStorage(MapProvider.storageKey) private var mapProvider: MapProvider = .mapy
     @AppStorage(Analytics.enabledKey) private var analyticsOn = false
     @State private var showIntro = false
+    @State private var showFavorites = false
+    @AppStorage(AppModules.storageKey) private var modules: AppModules = .both
 
     var body: some View {
         NavigationStack {
             List {
                 UpdateSection()
-                ModePickerSection()
+                ModulesPickerSection()
+
+                Section {
+                    if modules.showsToilets {
+                        Button { showFavorites = true } label: {
+                            Label("Oblíbená místa", systemImage: "bookmark")
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                    if modules.showsTransport {
+                        NavigationLink {
+                            ODAlertsView()
+                        } label: {
+                            Label("Aktuality dopravy", systemImage: "exclamationmark.triangle")
+                        }
+                        NavigationLink {
+                            ODPalettePickerView()
+                        } label: {
+                            Label("Barevné schéma dopravy", systemImage: "paintpalette")
+                        }
+                    }
+                }
 
                 Section {
                     AuthCard()
@@ -101,7 +124,11 @@ struct MoreView: View {
                     LabeledContent("Verze", value: appVersion)
                 }
             }
-            .navigationTitle("Více")
+            .navigationTitle("Nastavení")
+            .sheet(isPresented: $showFavorites) {
+                FavoritesView()
+                    .presentationDragIndicator(.visible)
+            }
             .sheet(isPresented: $showIntro) {
                 OnboardingView(isRevisit: true) { showIntro = false }
             }

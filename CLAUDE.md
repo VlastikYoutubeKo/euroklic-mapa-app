@@ -313,7 +313,7 @@ add Hilt.
 - `model/GeoJsonModels.kt` — GeoJSON DTOs. `Json { ignoreUnknownKeys = true }`. Every field
   the verified contract lists as nullable/sometimes-missing has a nullable type + default, so
   one missing key can't fail the whole `FeatureCollection` parse.
-- `local/` — Room **v10** (`MIGRATION_3_4` … `MIGRATION_9_10` in `EuroklicDatabase`, all registered
+- `local/` — Room **v12** (`MIGRATION_3_4` … `MIGRATION_11_12` in `EuroklicDatabase`, all registered
   in `EuroklicApplication`), `exportSchema = false`, `.fallbackToDestructiveMigration(dropAllTables
   = true)` only as the v1–v3 safety net. `locations`/`pickup_points` are a disposable API cache,
   but **`favorites` is user data — any schema change needs a real migration, add it to both the
@@ -445,6 +445,16 @@ Its SHA-256 `37:B9:DB:C7:…:B0:CF` is in the site's `assetlinks.json`. The down
 `EK_BUNDLE_ID` (`…EuroklicMapa.beta`), `EK_DISPLAY_NAME`, `EK_APPICON` (`AppIconBeta`) and `EK_URL_SCHEME` (defaults in `ios/project.yml`);
 data moves between the two via More → Přenos dat (`Services/DataTransfer.swift`, JSON export/import). Each release also carries
 `ios-build.txt` (the IPA's `CFBundleVersion`); the sideload sources are built by the site from Releases (beta = second app entry). See `docs/beta-verze.md`.
+
+## Navigation since 2.0.0 (overrides the 4-tab / mode-switch descriptions elsewhere in this file)
+
+Bottom bar on both platforms: **Toalety · Doprava · Nastavení** (`ui/components/AppTabs.kt`; iOS `RootTabView`). Seznam opens from the
+toilet map, oblíbená místa from Nastavení, stop search and oblíbené zastávky from the Doprava map. `AppModules` (BOTH / TOILETS /
+TRANSPORT; `data/prefs/ModulesPrefs.kt`, iOS `AppMode.swift`) switches a part off completely; it is chosen on first run (`OnboardingScreen`, iOS
+`ModulesOnboardingView`, shown *instead of* the tabs so the map cannot ask for location first) and changed in Nastavení. Existing
+Android users skip the chooser. With transport only, `Destinations.More` is the root of `MainScreen`'s back stack.
+`active_report` (feed field, max 30 days) shows on the place card without a name; `ReportReason.isPublic` says which reasons do.
+Never tap the vote buttons or send reports while testing: they write to the live database.
 
 ## Current state
 

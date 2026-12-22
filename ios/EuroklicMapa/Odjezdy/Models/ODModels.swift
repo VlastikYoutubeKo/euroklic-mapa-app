@@ -429,6 +429,11 @@ struct ODDeparture: Identifiable, Hashable, Decodable {
 }
 
 enum ODProvider {
+    /// For a stop: CIS / JDF only say which timetable file it came from, so nothing is shown.
+    static func stopLabel(_ raw: String) -> String {
+        ["CIS", "JDF", ""].contains(raw.uppercased()) ? "" : label(raw)
+    }
+
     static func label(_ raw: String) -> String {
         switch raw.uppercased() {
         case "": return L("Ostatní")
@@ -446,6 +451,7 @@ enum ODProvider {
         case "CZPTT": return L("Vlaky SŽ")
         case "ČD", "CD": return L("České dráhy")
         case "SZ": return L("Správa železnic")
+        case "CIS", "JDF": return L("Jízdní řády")
         default: return raw
         }
     }

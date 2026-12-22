@@ -32,6 +32,7 @@ data class WcProperties(
     val description: String? = null,
     val note: String? = null,
     val amenity: String? = null,
+    val active_report: ActiveReport? = null,
     val photo_url: String? = null,
     /** Who submitted [photo_url] (Discord display name, or null pre-migration / no photo). */
     val photo_author: String? = null,
@@ -77,3 +78,7 @@ data class PickupPointProperties(
     val precision: String? = null,
     val source_url: String? = null,
 )
+
+/** A logged-in person's report shown publicly for 30 days (or until a moderator closes it). */
+@Serializable
+data class ActiveReport(val reason: String? = null, val date: String? = null, val count: Int = 0)

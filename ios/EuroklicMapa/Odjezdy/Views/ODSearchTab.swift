@@ -167,7 +167,7 @@ struct ODSearchTab: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(c.text)
                         .multilineTextAlignment(.leading)
-                    let sub = [ODProvider.label(stop.provider), distance.map { Self.formatDistance($0) }]
+                    let sub = [ODProvider.stopLabel(stop.provider), distance.map { Self.formatDistance($0) }]
                         .compactMap { $0 }
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")

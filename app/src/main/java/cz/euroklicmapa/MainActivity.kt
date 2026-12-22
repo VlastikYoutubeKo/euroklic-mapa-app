@@ -16,6 +16,11 @@ import cz.euroklicmapa.data.prefs.DesignVariant
 import androidx.compose.runtime.remember
 import cz.euroklicmapa.data.prefs.AppMode
 import cz.euroklicmapa.data.prefs.AppModePrefs
+import cz.euroklicmapa.data.prefs.AppModules
+import cz.euroklicmapa.data.prefs.ModulesPrefs
+import cz.euroklicmapa.ui.screens.OnboardingScreen
+import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.LaunchedEffect
 import cz.euroklicmapa.odjezdy.OdjezdyRoot
 import cz.euroklicmapa.rideguide.RideGuide
 import cz.euroklicmapa.rideguide.RideGuideHost
@@ -52,9 +57,29 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val appMode by remember { AppModePrefs(applicationContext).mode }.collectAsState(initial = AppMode.EUROKLIC)
+            val modulesPrefs = remember { ModulesPrefs(applicationContext) }
+            val modules by modulesPrefs.modules.collectAsState(initial = AppModules.BOTH)
+            // null while the first read is still pending, so the first-run screen never flashes.
+            val onboardingDone by modulesPrefs.onboardingDone.map<Boolean, Boolean?> { it }.collectAsState(initial = null)
+            // A part that is switched off is never on screen.
+            LaunchedEffect(modules) {
+                when (modules) {
+                    AppModules.TOILETS -> AppModePrefs(applicationContext).set(AppMode.EUROKLIC)
+                    AppModules.TRANSPORT -> AppModePrefs(applicationContext).set(AppMode.ODJEZDY)
+                    AppModules.BOTH -> {}
+                }
+            }
             EuroklicTheme(darkTheme = dark, variant = variant) {
                 Box {
-                    if (appMode == AppMode.ODJEZDY) OdjezdyRoot() else MainScreen()
+                    when {
+                        onboardingDone == null -> {}
+                        onboardingDone == false -> OnboardingScreen(
+                            onChoose = { choice -> lifecycleScope.launch { modulesPrefs.set(choice) } },
+                            onSkip = { lifecycleScope.launch { modulesPrefs.skipOnboarding() } },
+                        )
+                        appMode == AppMode.ODJEZDY -> OdjezdyRoot()
+                        else -> MainScreen()
+                    }
                     RideGuideHost()
                 }
             }

@@ -96,6 +96,7 @@ private suspend fun loadJourneys(origin: GeoPoint?, target: GeoPoint): JourneySt
         JourneyState.Message(
             when (e) {
                 ODError.Offline -> t("Jste offline. Zkontrolujte připojení k internetu.")
+                ODError.Slow -> t("Server teď odpovídá pomalu. Zkuste to prosím za chvíli.")
                 is ODError.RateLimited -> t("Server odjezdy.online je dočasně přetížený. Zkusíme to za chvilku.")
                 is ODError.Server, ODError.BadData -> t("Spojení se nepodařilo načíst.")
             },

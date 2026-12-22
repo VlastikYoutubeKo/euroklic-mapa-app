@@ -27,6 +27,9 @@ data class WcLocationEntity(
     val latitude: Double,
     /** `platform` / `lift` / `entrance` aids come through the same feed as toilets; see [isAccessAid]. */
     val amenity: String? = null,
+    /** Public user report from the last 30 days: wire value of [cz.euroklicmapa.data.model.ReportReason] + date. */
+    val activeReport: String? = null,
+    val activeReportDate: String? = null,
 )
 
 @Entity(tableName = "pickup_points")

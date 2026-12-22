@@ -85,6 +85,9 @@ final class PlacesStore: ObservableObject {
                     description: p.description,
                     note: p.note,
                     statusText: p.status == "osm_disused" ? p.status_text : nil,
+                    activeReport: p.active_report?.reason,
+                    activeReportDate: p.active_report?.date,
+                    wcOpeningHours: p.wc_opening_hours,
                     amenity: p.amenity,
                 )
             }

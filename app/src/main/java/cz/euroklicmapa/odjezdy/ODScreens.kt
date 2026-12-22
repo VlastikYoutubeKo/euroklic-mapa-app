@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.Close
@@ -57,10 +58,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -86,9 +89,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class ODTab { MAP, SEARCH, FAVORITES, MORE }
+private enum class ODTab { MAP, SEARCH, FAVORITES }
 
-/** Root of the "Odjezdy" (public transport) mode: Map / Search / Favorites / More. */
+/** Root of the "Doprava" (public transport) part: the map, with search and favourites one tap away. */
 @Composable
 fun OdjezdyRoot(vm: ODViewModel = viewModel()) {
     var tab by remember { mutableStateOf(ODTab.MAP) }
@@ -100,24 +103,57 @@ fun OdjezdyRoot(vm: ODViewModel = viewModel()) {
         tab = ODTab.MAP
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = tab != ODTab.MAP) { tab = ODTab.MAP }
+
     androidx.compose.material3.Scaffold(
         bottomBar = {
             NavigationBar {
-                NavItem(tab == ODTab.MAP, { tab = ODTab.MAP }, Icons.Rounded.Map, t("Mapa"))
-                NavItem(tab == ODTab.SEARCH, { tab = ODTab.SEARCH }, Icons.Rounded.Search, t("Hledání"))
-                NavItem(tab == ODTab.FAVORITES, { tab = ODTab.FAVORITES }, Icons.Filled.Star, t("Oblíbené"))
-                NavItem(tab == ODTab.MORE, { tab = ODTab.MORE }, Icons.Rounded.MoreHoriz, t("Více"))
+                val modules by remember { cz.euroklicmapa.data.prefs.ModulesPrefs(context).modules }
+                    .collectAsState(initial = cz.euroklicmapa.data.prefs.AppModules.BOTH)
+                cz.euroklicmapa.ui.components.AppSection.entries.filter {
+                    !(it == cz.euroklicmapa.ui.components.AppSection.TOALETY && modules == cz.euroklicmapa.data.prefs.AppModules.TRANSPORT)
+                }.forEach { section ->
+                    val selected = section == cz.euroklicmapa.ui.components.AppSection.DOPRAVA
+                    NavItem(selected, {
+                        when (section) {
+                            cz.euroklicmapa.ui.components.AppSection.TOALETY ->
+                                scope.launch { AppModePrefs(context).set(AppMode.EUROKLIC) }
+                            cz.euroklicmapa.ui.components.AppSection.DOPRAVA -> tab = ODTab.MAP
+                            cz.euroklicmapa.ui.components.AppSection.NASTAVENI -> {
+                                (context.applicationContext as cz.euroklicmapa.EuroklicApplication).requestSettingsNav()
+                                scope.launch { AppModePrefs(context).set(AppMode.EUROKLIC) }
+                            }
+                        }
+                    }, section.icon, section.label)
+                }
             }
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                ODTab.MAP -> ODMapTab(vm, center, onOpenSearch = { tab = ODTab.SEARCH })
-                ODTab.SEARCH -> ODSearchTab(vm, onPick = ::showOnMap)
-                ODTab.FAVORITES -> ODFavoritesTab(vm, onPick = ::showOnMap)
-                ODTab.MORE -> ODMoreTab()
+                ODTab.MAP -> ODMapTab(vm, center, onOpenSearch = { tab = ODTab.SEARCH }, onOpenFavorites = { tab = ODTab.FAVORITES })
+                ODTab.SEARCH -> ODSubScreen(t("Hledání"), onBack = { tab = ODTab.MAP }) { ODSearchTab(vm, onPick = ::showOnMap) }
+                ODTab.FAVORITES -> ODSubScreen(t("Oblíbené zastávky"), onBack = { tab = ODTab.MAP }) { ODFavoritesTab(vm, onPick = ::showOnMap) }
             }
         }
+    }
+}
+
+/** Search / favourites under the map: a clear way back at the top, the content below. */
+@Composable
+private fun ODSubScreen(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        androidx.compose.material3.TextButton(
+            onClick = onBack,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp).heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(t("Zpět na mapu"), style = MaterialTheme.typography.titleSmall)
+        }
+        Box(Modifier.weight(1f)) { content() }
     }
 }
 
@@ -149,7 +185,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ODMapTab(vm: ODViewModel, center: GeoPoint?, onOpenSearch: () -> Unit) {
+private fun ODMapTab(vm: ODViewModel, center: GeoPoint?, onOpenSearch: () -> Unit, onOpenFavorites: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val favorites by vm.favoriteStops.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -189,12 +225,30 @@ private fun ODMapTab(vm: ODViewModel, center: GeoPoint?, onOpenSearch: () -> Uni
             Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            cz.euroklicmapa.ui.components.ModeSwitchPill(AppMode.ODJEZDY, Modifier.padding(horizontal = 12.dp))
-            cz.euroklicmapa.ui.components.MapSearchButton(
-                placeholder = t("Hledat zastávku nebo vozidlo"),
-                onClick = onOpenSearch,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
+            Row(
+                Modifier.padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                cz.euroklicmapa.ui.components.MapSearchButton(
+                    placeholder = t("Hledat zastávku"),
+                    onClick = onOpenSearch,
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.Surface(
+                    onClick = onOpenFavorites,
+                    modifier = Modifier.heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Text(t("Oblíbené"), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
             LazyRow(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -404,7 +458,9 @@ private fun DepartureRow(d: ODDeparture) {
             Text(d.destination, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
             val extra = listOfNotNull(
                 d.platform?.takeIf { it.isNotBlank() }?.let { t("nást. %s", it) },
-                if (d.cancelled) t("Zrušeno") else d.delayMinutes?.takeIf { it > 0 }?.let { t("+%s min", it) },
+                // No text = the carrier sends no live data; "včas" is said only when we know it.
+                if (d.cancelled) t("Zrušeno") else d.delayMinutes?.let { if (it > 0) t("+%s min", it) else t("včas") },
+                t("nízkopodlažní").takeIf { d.lowFloor == true },
             ).joinToString(" · ")
             if (extra.isNotEmpty()) {
                 Text(
@@ -453,11 +509,14 @@ private fun ODSearchTab(vm: ODViewModel, onPick: (ODStop) -> Unit) {
         busy = false
     }
 
+    // People come here to type, so the keyboard is up straight away.
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
             singleLine = true,
             label = { Text(t("Hledat zastávku")) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
@@ -467,6 +526,12 @@ private fun ODSearchTab(vm: ODViewModel, onPick: (ODStop) -> Unit) {
         Spacer(Modifier.height(12.dp))
         if (busy) LinearBusy()
         message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (query.isBlank()) {
+            Text(
+                t("Stačí začátek názvu, klidně bez háčků. Třeba „teplice benes“."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         LazyColumn {
             items(results, key = { it.id }) { stop -> StopRow(stop) { onPick(stop) } }
         }
@@ -482,7 +547,8 @@ private fun LinearBusy() {
 private fun StopRow(stop: ODStop, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp)) {
         Text(stop.name, style = MaterialTheme.typography.bodyLarge)
-        stop.provider?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // CIS / JDF only say which timetable file the stop came from.
+        stop.provider?.takeIf { it != "CIS" && it != "JDF" }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         HorizontalDivider(Modifier.padding(top = 12.dp))
     }
 }
@@ -495,7 +561,7 @@ private fun ODFavoritesTab(vm: ODViewModel, onPick: (ODStop) -> Unit) {
         Spacer(Modifier.height(8.dp))
         if (favorites.isEmpty()) {
             Text(
-                t("Zatím nic. V odjezdech zastávky klepni na hvězdičku a uloží se sem."),
+                t("Zatím nic. V odjezdech zastávky klepněte na hvězdičku a uloží se sem."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
@@ -504,38 +570,3 @@ private fun ODFavoritesTab(vm: ODViewModel, onPick: (ODStop) -> Unit) {
     }
 }
 
-@Composable
-private fun ODMoreTab() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(t("Více"), style = MaterialTheme.typography.headlineLarge)
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { scope.launch { AppModePrefs(context).set(AppMode.EUROKLIC) } },
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 2.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(t("Zpět na Euroklíč Mapu"), style = MaterialTheme.typography.titleMedium)
-                Text(t("Bezbariérová WC s Euroklíčem"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { openUrl(context, "https://odjezdy.online") },
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 2.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("odjezdy.online", style = MaterialTheme.typography.titleMedium)
-                Text(t("Web Odjezdy Online: mapa, výluky a další"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Text(
-            t("Data o poloze vozidel a odjezdech poskytuje odjezdy.online. Časy jsou orientační."),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}

@@ -25,8 +25,8 @@ struct OnboardingView: View {
                           "Anonymní měření je ve výchozím stavu vypnuté",
                           "Dobrovolně ho můžete zapnout ve Více.")
                     point("arrow.left.arrow.right",
-                          "Dva režimy, jedna appka",
-                          "Mezi Euroklíčem a Odjezdy přepnete tlačítkem na mapě nebo ve Více.")
+                          "Toalety i doprava v jedné appce",
+                          "Mezi nimi přepnete dole v liště. Co nepotřebujete, vypnete v Nastavení.")
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -73,24 +73,18 @@ struct OnboardingView: View {
     }
 }
 
-/// Vstup do appky: při prvním spuštění úvod, jinak záložky. Stávající uživatelé (už mají uloženou
-/// verzi pro „Co je nového“) úvod neuvidí.
+/// Vstup do appky. První spuštění ukáže otázku „Co hledáte?“ (viz RootTabView); stávající uživatelé ji nevidí.
 struct AppEntryView: View {
-    @AppStorage("onboarding_seen_v1") private var seen = false
-
     init() {
+        // Existing users (they have a stored version for "Co je nového") skip the first-run question.
         let d = UserDefaults.standard
-        if d.object(forKey: "onboarding_seen_v1") == nil,
+        if d.object(forKey: AppModules.onboardingKey) == nil,
            !(d.string(forKey: "last_seen_version") ?? "").isEmpty {
-            d.set(true, forKey: "onboarding_seen_v1")
+            d.set(true, forKey: AppModules.onboardingKey)
         }
     }
 
     var body: some View {
-        if seen {
-            RootTabView()
-        } else {
-            OnboardingView { seen = true }
-        }
+        RootTabView()
     }
 }

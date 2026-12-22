@@ -72,9 +72,11 @@ struct ODFavoritesTab: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(c.text)
                         .multilineTextAlignment(.leading)
-                    Text(ODProvider.label(stop.provider))
-                        .font(.footnote)
-                        .foregroundStyle(c.muted)
+                    if !ODProvider.stopLabel(stop.provider).isEmpty {
+                        Text(ODProvider.stopLabel(stop.provider))
+                            .font(.footnote)
+                            .foregroundStyle(c.muted)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")

@@ -10,6 +10,7 @@ struct ODMapTab: View {
     @ObservedObject var vm: ODMapViewModel
     @ObservedObject var location: ODLocationProvider
     let onOpenSearch: () -> Void
+    let onOpenFavorites: () -> Void
     @AppStorage(MapProvider.storageKey) private var providerRaw: String = MapProvider.mapy.rawValue
     @AppStorage(ODTheme.paletteKey) private var paletteId: String = ODPalette.defaultId
     @State private var showLocationDenied = false
@@ -51,9 +52,13 @@ struct ODMapTab: View {
             .ignoresSafeArea(edges: .top)
 
             VStack(spacing: 8) {
-                HStack {
-                    ModeSwitchPill()
+                HStack(spacing: 8) {
                     Spacer(minLength: 0)
+                    Button(action: onOpenFavorites) {
+                        MapRoundButtonLabel { Image(systemName: "bookmark.fill") }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Oblíbené zastávky")
                     locationButton
                 }
                 .padding(.horizontal, 16)

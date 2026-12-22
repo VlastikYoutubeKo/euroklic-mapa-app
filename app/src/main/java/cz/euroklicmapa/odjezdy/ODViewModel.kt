@@ -235,7 +235,8 @@ class ODViewModel(app: Application) : AndroidViewModel(app) {
 
     fun describe(e: ODError): String = when (e) {
         ODError.Offline -> t("Bez připojení k internetu.")
-        is ODError.RateLimited -> t("Server dočasně omezil počet dotazů. Zkus to za chvíli.")
+        ODError.Slow -> t("Server teď odpovídá pomalu. Za chvíli to zkusíme znovu.")
+        is ODError.RateLimited -> t("Server dočasně omezil počet dotazů. Zkuste to za chvíli.")
         is ODError.Server -> t("Server odpověděl chybou (%s).", e.code)
         ODError.BadData -> t("Odpověď serveru se nepodařilo zpracovat.")
     }

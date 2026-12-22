@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.AlertDialog
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,6 +94,7 @@ fun MoreScreen(
     onOpenAdmin: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenArticles: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as EuroklicApplication
@@ -136,7 +139,7 @@ fun MoreScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                t("Více"),
+                t("Nastavení"),
                 style = MaterialTheme.typography.displaySmall,
                 color = EuroklicTheme.extended.textStrong,
             )
@@ -160,6 +163,9 @@ fun MoreScreen(
                 onLogout = { app.authRepository.logout() },
                 onDeleteAccount = { showDeleteDialog = true },
             )
+
+            SectionLabel(t("Co v aplikaci chcete"))
+            ModulesChooser()
 
             SectionLabel(t("Vzhled"))
             Row(
@@ -294,7 +300,7 @@ fun MoreScreen(
             LinkRow(t("Články a návody"), t("Jak získat Euroklíč · Kde platí Euroklíč")) { onOpenArticles() }
             LinkRow("euroklic.odjezdy.online", t("Web, zdroje dat, nahlášení problému")) { openUrl(context, URL_SITE) }
             LinkRow(t("O projektu"), t("Nezávislý projekt, FAQ, podpora · verze %s", version)) { onOpenAbout() }
-            LinkRow(t("Režim Odjezdy"), t("Živá mapa vozidel a odjezdy")) { scope.launch { AppModePrefs(context).set(AppMode.ODJEZDY) } }
+            LinkRow(t("Oblíbená místa"), t("Uložená místa na jednom místě")) { onOpenFavorites() }
             LinkRow(t("Widget na plochu"), t("Nejbližší WC jedním klepnutím")) { requestNearestWidget(context) }
             LinkRow(t("Co je nového"), t("Změny v jednotlivých verzích")) { showChangelog = true }
 
@@ -599,6 +605,37 @@ private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+
+/** Switch the toilet or the transport part off entirely (no tab, no screen) — for people who want just one. */
+@Composable
+private fun ModulesChooser() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { cz.euroklicmapa.data.prefs.ModulesPrefs(context) }
+    val current by prefs.modules.collectAsStateWithLifecycle(initialValue = cz.euroklicmapa.data.prefs.AppModules.BOTH)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            cz.euroklicmapa.data.prefs.AppModules.BOTH to t("Toalety i doprava"),
+            cz.euroklicmapa.data.prefs.AppModules.TOILETS to t("Jen toalety"),
+            cz.euroklicmapa.data.prefs.AppModules.TRANSPORT to t("Jen doprava"),
+        ).forEach { (value, label) ->
+            Surface(
+                onClick = { scope.launch { prefs.set(value) } },
+                color = if (current == value) MaterialTheme.colorScheme.primaryContainer else EuroklicTheme.extended.cardSurface,
+                shape = EuroklicTheme.shapes.tile,
+                border = contrastBorder() ?: androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .semantics { selected = current == value; role = androidx.compose.ui.semantics.Role.RadioButton },
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (current == value) Icon(Icons.Rounded.Check, contentDescription = null)
+                }
+            }
         }
     }
 }

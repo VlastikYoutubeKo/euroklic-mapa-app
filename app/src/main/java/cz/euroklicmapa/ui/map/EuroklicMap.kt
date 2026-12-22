@@ -94,6 +94,9 @@ private class RenderState {
     var userRingArgb: Int = 0
     var onMarkerClick: (MapMarker) -> Unit = {}
 
+    /** Set when the map leaves the screen: the delayed pan/zoom callback may still fire after that and crash. */
+    var disposed = false
+
     /** Fired (debounced by the DelayedMapListener) after every pan/zoom so the caller can persist it. */
     var onCameraIdle: (lat: Double, lon: Double, zoom: Double) -> Unit = { _, _, _ -> }
 }
@@ -171,10 +174,12 @@ fun EuroklicMap(
                 DelayedMapListener(
                     object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean {
+                            if (render.disposed) return false
                             renderMarkers(this@apply, render); emitCamera(this@apply, render); return false
                         }
 
                         override fun onZoom(event: ZoomEvent?): Boolean {
+                            if (render.disposed) return false
                             renderMarkers(this@apply, render); emitCamera(this@apply, render); return false
                         }
                     },
@@ -263,7 +268,7 @@ fun EuroklicMap(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onDetach()
+            render.disposed = true; mapView.onDetach()
         }
     }
 }

@@ -30,6 +30,10 @@ struct DetailView: View {
     @State private var departuresOpen = false
     @State private var selectedProvider: String?
     @State private var showJourney = false
+    /// The card shows only what you need first; the rest opens with "Více informací".
+    @State private var showMore = false
+    @State private var showWhy = false
+    @State private var showLoginForWhy = false
 
     init(place: PlaceItem, asSheet: Bool = false) {
         self.place = place
@@ -46,13 +50,20 @@ struct DetailView: View {
                 statusCallout
                 noteCallout
                 primaryActions
-                detailsBlock
-                if let note = nonBlank(place.accessibilityNote) { accessibilityBlock(note) }
+                reportCallout
+                factsBlock
+                if !place.isPickup {
+                    voteBlock
+                    contributeRow
+                }
                 photoBlock
-                if !stops.isEmpty { departuresBlock }
-                if !place.isPickup { voteBlock }
-                if let comments, !comments.isEmpty { commentsBlock(comments) }
-                if !place.isPickup { ContributeBlock(place: place) { toast = $0 } }
+                if place.isPickup || showMore {
+                    detailsBlock
+                    if let note = nonBlank(place.accessibilityNote) { accessibilityBlock(note) }
+                    if !stops.isEmpty { departuresBlock }
+                    if let comments, !comments.isEmpty { commentsBlock(comments) }
+                    if !place.isPickup { ContributeBlock(place: place, style: .rest) { toast = $0 } }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, asSheet ? 14 : 8)
@@ -90,6 +101,19 @@ struct DetailView: View {
             JourneyView(place: place, origin: location.lastLocation?.coordinate, openMaps: openNavigation)
         }
         .toast($toast)
+        .confirmationDialog(auth.isLoggedIn ? "Co se stalo?" : "Hlas je započítaný", isPresented: $showWhy, titleVisibility: .visible) {
+            if auth.isLoggedIn {
+                Button("Zamčeno, klíč nepomohl") { sendWhy(.keyBroken) }
+                Button("Mimo provoz") { sendWhy(.outOfOrder) }
+                Button("Toaleta tam není") { sendWhy(.notFound) }
+                Button("Přeskočit", role: .cancel) {}
+            } else {
+                Button("Přihlásit se") { auth.login() }
+                Button("Hotovo", role: .cancel) {}
+            }
+        } message: {
+            Text(auth.isLoggedIn ? "Váš hlas je započítaný. Když vyberete důvod, hned se ukáže u místa, bez vašeho jména." : "Důvod můžeme přijmout jen od přihlášených.")
+        }
     }
 
     /// Znovu se spočítá, až když poloha poprvé dorazí (ne při každém posunu o pár metrů).
@@ -163,7 +187,7 @@ struct DetailView: View {
             if let badge = currentBadge {
                 Text(badge)
                     .font(.subheadline)
-                    .foregroundStyle(voteBadge(likes: displayLikes, dislikes: displayDislikes, isCd: place.isOfficialSource).color)
+                    .foregroundStyle(voteBadge(likes: displayLikes, dislikes: displayDislikes, isCd: place.isCd).color)
                     .multilineTextAlignment(.center)
             }
             if let phone = place.phonePrimary, let url = URL(string: "tel:\(phone.replacingOccurrences(of: " ", with: ""))") {
@@ -458,8 +482,81 @@ struct DetailView: View {
 
     private var voteBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Funguje to?").font(.title2.bold())
-            VoteRow(likes: displayLikes, dislikes: displayDislikes, myVote: myVote, voting: voting, onVote: vote)
+            Text(place.isAid ? L("Vyzkoušeli jste toto místo?") : L("Vyzkoušeli jste toto WC?"))
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+            VoteRow(myVote: myVote, voting: voting, isAid: place.isAid) { like in
+                vote(like)
+                if !like { showWhy = true }
+            }
+            if myVote != nil {
+                Text("Děkujeme, váš hlas pomáhá dalším lidem.").font(.subheadline)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var reportCallout: some View {
+        if let text = ReportReason.publicText(place.activeReport) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(L("Nahlášeno: \(text)"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.body.weight(.semibold))
+                Text([shortDate(place.activeReportDate), L("od přihlášeného uživatele, neověřeno")].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.red.opacity(0.14)))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// "2026-12-22" → "22. 12. 2026"
+    private func shortDate(_ iso: String?) -> String? {
+        let p = (iso ?? "").split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? "\(p[2]). \(p[1]). \(p[0])" : nil
+    }
+
+    /// What people ask before they set out: do I need the key, where exactly, is it open.
+    @ViewBuilder
+    private var factsBlock: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if place.access == "eurokey" {
+                Label(place.isAid ? L("K použití potřebujete Euroklíč.") : L("Zamčeno – pro vstup je nutný Euroklíč."), systemImage: "key.fill")
+                    .font(.body.weight(.semibold))
+            }
+            if place.describesPlace, let text = nonBlank(place.description) { factLine(L("Kde to je"), text) }
+            if let hours = nonBlank(place.wcOpeningHours) {
+                factLine(L("Otevírací doba WC"), hours)
+            } else if let hours = nonBlank(place.openingHours) {
+                factLine(L("Otevírací doba stanice"), hours)
+            } else if !place.isPickup && !place.isAid {
+                Text("Otevírací dobu neznáme.").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func factLine(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            Text(value).font(.body)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Photo + "more" side by side, straight under the vote buttons.
+    private var contributeRow: some View {
+        HStack(spacing: 10) {
+            ContributeBlock(place: place, style: .photo) { toast = $0 }
+            Button { withAnimation { showMore.toggle() } } label: {
+                Label(showMore ? L("Méně informací") : L("Více informací"), systemImage: "info.circle")
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle(radius: 14))
+            .tint(Theme.brand)
         }
     }
 
@@ -518,21 +615,19 @@ struct DetailView: View {
     }
 
     private var currentBadge: String? {
-        let badge = voteBadge(likes: displayLikes, dislikes: displayDislikes, isCd: place.isOfficialSource)
+        let badge = voteBadge(likes: displayLikes, dislikes: displayDislikes, isCd: place.isCd)
         return badge == .none ? nil : badge.label(likes: displayLikes, dislikes: displayDislikes)
     }
 
     private var detailRows: [(String, String)] {
         var rows: [(String, String)] = []
-        if let hours = nonBlank(place.openingHours) { rows.append((L("Otevírací doba"), hours)) }
-        if place.access == "eurokey" { rows.append((L("Otevírá se"), L("Euroklíčem"))) }
         switch place.wheelchair {
         case "yes": rows.append((L("Budova bezbariérová"), L("Ano")))
         case "no": rows.append((L("Budova bezbariérová"), L("Ne")))
         case "unknown": rows.append((L("Budova bezbariérová"), L("Nevíme")))
         default: break
         }
-        if let description = nonBlank(place.description) { rows.append((L("Popis"), prettifyDescription(description))) }
+        if !place.describesPlace, let description = nonBlank(place.description) { rows.append((L("Popis"), prettifyDescription(description))) }
         if let address = nonBlank(place.subtitle) { rows.append((L("Oblast"), address)) }
         // Vzdálenost už říká věta pod tlačítky; tady jen když se cesta nespočítala.
         if routeNote == nil, let userLocation = location.lastLocation {
@@ -631,6 +726,13 @@ struct DetailView: View {
         }
     }
 
+    private func sendWhy(_ reason: ReportReason) {
+        Task {
+            let result = await EuroklicAPI().reportProblem(locationId: place.id, reason: reason, note: nil)
+            toast = ToastItem(text: result.message, kind: result.isOk ? .success : .failure)
+        }
+    }
+
     // MARK: - Helpers
 
     private func nonBlank(_ s: String?) -> String? {
@@ -657,6 +759,7 @@ struct DetailView: View {
     private func originalSourceLabel(_ source: String) -> String {
         switch source.lowercased() {
         case "cd": return L("ČD (České dráhy)")
+        case "nrzp": return L("Seznam Euroklíč NRZP")
         case "osm": return "OpenStreetMap"
         case "mapotic": return "WCkompas (Mapotic)"
         case "user": return L("Uživatelé webu")
@@ -684,40 +787,39 @@ struct DetailRow: View {
 }
 
 struct VoteRow: View {
-    let likes: Int
-    let dislikes: Int
     let myVote: Bool?
     let voting: Bool
+    var isAid = false
     let onVote: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             voteButton(like: true)
             voteButton(like: false)
         }
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
         .disabled(voting)
     }
 
-    /// Text + icon (not just an icon and a grey count); the chosen vote is filled, the other stays an outline.
+    /// Icon + words (colour is never the only signal); my vote is filled, the other an outline.
     @ViewBuilder
     private func voteButton(like: Bool) -> some View {
         let selected = myVote == like
-        let count = like ? likes : dislikes
+        let title = like ? (isAid ? L("Funguje") : L("Jde odemknout")) : (isAid ? L("Nefunguje") : L("Nejde odemknout"))
         let button = Button { onVote(like) } label: {
             Label {
-                Text(like ? "Funguje · \(count)" : "Nefunguje · \(count)")
+                Text(title).font(.headline)
                     .foregroundStyle(selected ? Color.white : Color.primary)
+                    .multilineTextAlignment(.center)
             } icon: {
-                Image(systemName: like ? (selected ? "hand.thumbsup.fill" : "hand.thumbsup")
-                    : (selected ? "hand.thumbsdown.fill" : "hand.thumbsdown"))
-                    .foregroundStyle(selected ? Color.white : (like ? Theme.success : Theme.warningText))
+                Image(systemName: like ? (selected ? "checkmark.circle.fill" : "checkmark.circle")
+                    : (selected ? "xmark.circle.fill" : "xmark.circle"))
+                    .foregroundStyle(selected ? Color.white : (like ? Theme.success : Color.red))
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 60)
         }
-        .tint(like ? Theme.success : Theme.accent)
-        .accessibilityLabel(like ? "Hlasovat: funguje. Zatím \(count)." : "Hlasovat: nefunguje. Zatím \(count).")
+        .tint(like ? Theme.success : Color.red)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         if selected {
             button.buttonStyle(.borderedProminent)

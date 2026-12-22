@@ -49,6 +49,9 @@ class MapViewModel(
     private val _nearestResult = MutableStateFlow<NearestResult?>(null)
     val nearestResult: StateFlow<NearestResult?> = _nearestResult.asStateFlow()
 
+    /** Places are being downloaded right now. */
+    val refreshing: StateFlow<Boolean> = repository.refreshing
+
     val dataSync: StateFlow<Long?> = repository.observeLocationsSync()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

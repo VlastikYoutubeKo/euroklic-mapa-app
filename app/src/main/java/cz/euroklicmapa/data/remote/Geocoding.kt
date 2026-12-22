@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 private data class NominatimHit(val lat: String, val lon: String, val display_name: String = "")
 
 private interface NominatimApi {
-    @GET("search?format=json&limit=1&addressdetails=0&countrycodes=cz,sk")
+    @GET("search?format=json&limit=1&addressdetails=0&accept-language=cs&countrycodes=cz,sk,at,de,pl,ch")
     suspend fun search(@Query("q") query: String): List<NominatimHit>
 }
 
@@ -24,7 +24,8 @@ data class GeocodeResult(val point: GeoPoint, val label: String)
 /**
  * Address search — same approach as the website: a direct call to the public Nominatim API,
  * no own key/proxy. Nominatim's usage policy requires an identifying User-Agent; results are
- * restricted to CZ/SK via `countrycodes`.
+ * restricted to CZ/SK and the neighbours people travel to via `countrycodes`
+ * (with CZ/SK only, "Wien" ended up in a Prague suburb).
  */
 class GeocodingRepository {
 

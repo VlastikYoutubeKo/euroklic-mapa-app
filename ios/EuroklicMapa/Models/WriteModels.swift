@@ -4,6 +4,7 @@ import Foundation
 enum ReportReason: String, CaseIterable, Identifiable {
     case notFound = "not_found"
     case keyBroken = "key_broken"
+    case outOfOrder = "out_of_order"
     case wrongLocation = "wrong_location"
     case wrongInfo = "wrong_info"
     case badPhoto = "bad_photo"
@@ -15,10 +16,24 @@ enum ReportReason: String, CaseIterable, Identifiable {
         switch self {
         case .notFound: return L("Místo už neexistuje")
         case .keyBroken: return L("Euroklíč nefunguje")
+        case .outOfOrder: return L("Mimo provoz")
         case .wrongLocation: return L("Špatná poloha")
         case .wrongInfo: return L("Špatné informace")
         case .badPhoto: return L("Nevhodná fotografie")
         case .other: return L("Jiné")
+        }
+    }
+
+    /// These three show at the place right after sending (no name, 30 days); the rest go to moderators only.
+    var isPublic: Bool { self == .notFound || self == .keyBroken || self == .outOfOrder }
+
+    /// Text of a public report, or nil for a reason this version doesn't know.
+    static func publicText(_ wire: String?) -> String? {
+        switch wire.flatMap(ReportReason.init(rawValue:)) {
+        case .keyBroken: return L("Euroklíč tu nefungoval")
+        case .outOfOrder: return L("Mimo provoz")
+        case .notFound: return L("Místo tu není")
+        default: return nil
         }
     }
 

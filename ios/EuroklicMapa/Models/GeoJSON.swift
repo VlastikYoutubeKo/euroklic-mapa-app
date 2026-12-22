@@ -20,6 +20,12 @@ struct Geometry: Decodable {
 
 // MARK: - WC locations (`api_locations.php`)
 
+/// A logged-in person's report shown publicly for 30 days (or until a moderator closes it).
+struct ActiveReport: Decodable {
+    let reason: String?
+    let date: String?
+}
+
 struct WcProperties: Decodable {
     let id: Int
     let name: String?
@@ -36,7 +42,9 @@ struct WcProperties: Decodable {
     let web_url: String?
     /// Free text, ČD stations only.
     let opening_hours: String?
-    /// `"eurokey"` for cd+osm, `"unknown"` elsewhere.
+    /// Hours of the toilet itself (a few stations), usually shorter than those of the hall.
+    let wc_opening_hours: String?
+    /// `"eurokey"` for cd+osm+nrzp, `"unknown"` elsewhere.
     let access: String?
     /// `"yes" | "no" | "unknown"` — real ČD building accessibility.
     let wheelchair: String?
@@ -50,6 +58,7 @@ struct WcProperties: Decodable {
     let status: String?
     /// Czech text for `osm_disused`, otherwise null.
     let status_text: String?
+    let active_report: ActiveReport?
     /// `wheelchair_platform | lift | accessible_entrance` for aids that share the toilet feed.
     let amenity: String?
 }

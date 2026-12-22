@@ -11,7 +11,7 @@ struct GeoResult: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
-/// Address search via the public Nominatim API, limited to CZ/SK like the Android app.
+/// Address search via the public Nominatim API, limited to CZ/SK and the neighbours, like the Android app.
 /// Identifying User-Agent (Nominatim policy), ephemeral session, one request per submit.
 enum Geocoder {
     private struct Hit: Decodable {
@@ -29,7 +29,7 @@ enum Geocoder {
             URLQueryItem(name: "q", value: q),
             URLQueryItem(name: "format", value: "jsonv2"),
             URLQueryItem(name: "limit", value: "5"),
-            URLQueryItem(name: "countrycodes", value: "cz,sk"),
+            URLQueryItem(name: "countrycodes", value: "cz,sk,at,de,pl,ch"),
             URLQueryItem(name: "accept-language", value: "cs"),
         ]
         guard let url = c.url else { return [] }

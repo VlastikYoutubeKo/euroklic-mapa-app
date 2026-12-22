@@ -2,6 +2,10 @@ package cz.euroklicmapa.ui.screens
 
 import cz.euroklicmapa.data.prefs.WhatsNewPrefs
 import cz.euroklicmapa.ui.components.AnnouncementBanner
+import cz.euroklicmapa.ui.components.AppSection
+import cz.euroklicmapa.data.prefs.AppMode
+import cz.euroklicmapa.data.prefs.AppModePrefs
+import kotlinx.coroutines.launch
 import cz.euroklicmapa.ui.components.ChangelogDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +57,21 @@ fun MainScreen() {
 
     val context = LocalContext.current
     val app = context.applicationContext as EuroklicApplication
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val modules by remember { cz.euroklicmapa.data.prefs.ModulesPrefs(context).modules }
+        .collectAsStateWithLifecycle(initialValue = cz.euroklicmapa.data.prefs.AppModules.BOTH)
+    val transportOnly = modules == cz.euroklicmapa.data.prefs.AppModules.TRANSPORT
+    // Without the toilet part, this root only exists to host Nastavení: open it, and let Back return to Doprava.
+    LaunchedEffect(transportOnly) {
+        // Nastavení is the root here, otherwise Back would land on the switched-off toilet map.
+        if (transportOnly) {
+            if (backStack.none { it is Destinations.More }) backStack.add(Destinations.More)
+            while (backStack.first() !is Destinations.More) backStack.removeAt(0)
+        } else if (backStack.first() is Destinations.More) {
+            backStack.add(0, Destinations.Map)
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = transportOnly) { scope.launch { AppModePrefs(context).set(AppMode.ODJEZDY) } }
 
     // Set by a tap on the "Čeká na schválení" notification (MainActivity → nav=admin_queue).
     // Consumed once here so warm-start re-navigation doesn't loop.
@@ -61,6 +80,15 @@ fun MainScreen() {
         if (adminNavPending) {
             app.consumeAdminQueueNav()
             if (backStack.lastOrNull() !is Destinations.AdminQueue) backStack.add(Destinations.AdminQueue)
+        }
+    }
+
+    // Set by the "Nastavení" tab of the Doprava screen: open settings straight away.
+    val settingsNavPending by app.pendingSettingsNav.collectAsStateWithLifecycle()
+    LaunchedEffect(settingsNavPending) {
+        if (settingsNavPending) {
+            app.consumeSettingsNav()
+            if (backStack.lastOrNull() !is Destinations.More) backStack.add(Destinations.More)
         }
     }
 
@@ -90,7 +118,7 @@ fun MainScreen() {
     LaunchedEffect(Unit) {
         cz.euroklicmapa.data.update.UpdateChecker.refreshIfDue(context)
         cz.euroklicmapa.data.update.UpdateChecker.takeAnnouncement(context)?.let { info ->
-            Toast.makeText(context, t("Je dostupná nová verze %s (Více)", info.version), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("Je dostupná nová verze %s (Nastavení)", info.version), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -128,32 +156,31 @@ fun MainScreen() {
         ),
         containerColor = MaterialTheme.colorScheme.background,
         navigationSuiteItems = {
-            item(
-                selected = backStack.lastOrNull() is Destinations.Map,
-                onClick = { go(Destinations.Map) },
-                icon = { Icon(Icons.Rounded.Map, contentDescription = null) },
-                label = { Text(t("Mapa")) },
+            val top = backStack.lastOrNull()
+            val inSettings = top is Destinations.More || top is Destinations.About || top is Destinations.Articles ||
+                top is Destinations.ArticleDetail || top is Destinations.AddPlace || top is Destinations.AdminQueue
+            if (!transportOnly) item(
+                selected = !inSettings,
+                onClick = { while (backStack.size > 1) backStack.removeAt(backStack.size - 1) },
+                icon = { Icon(AppSection.TOALETY.icon, contentDescription = null) },
+                label = { Text(AppSection.TOALETY.label) },
+                colors = itemColors,
+            )
+            if (modules != cz.euroklicmapa.data.prefs.AppModules.TOILETS) item(
+                selected = false,
+                onClick = { scope.launch { AppModePrefs(context).set(AppMode.ODJEZDY) } },
+                icon = { Icon(AppSection.DOPRAVA.icon, contentDescription = null) },
+                label = { Text(AppSection.DOPRAVA.label) },
                 colors = itemColors,
             )
             item(
-                selected = backStack.lastOrNull() is Destinations.List,
-                onClick = { go(Destinations.List) },
-                icon = { Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null) },
-                label = { Text(t("Seznam")) },
-                colors = itemColors,
-            )
-            item(
-                selected = backStack.lastOrNull() is Destinations.Favorites,
-                onClick = { go(Destinations.Favorites) },
-                icon = { Icon(Icons.Rounded.Bookmark, contentDescription = null) },
-                label = { Text(t("Oblíbené")) },
-                colors = itemColors,
-            )
-            item(
-                selected = backStack.lastOrNull() is Destinations.More,
-                onClick = { go(Destinations.More) },
-                icon = { Icon(Icons.Rounded.MoreHoriz, contentDescription = null) },
-                label = { Text(t("Více")) },
+                selected = inSettings,
+                onClick = {
+                    while (backStack.size > 1 && backStack.lastOrNull() !is Destinations.More) backStack.removeAt(backStack.size - 1)
+                    if (backStack.lastOrNull() !is Destinations.More) go(Destinations.More)
+                },
+                icon = { Icon(AppSection.NASTAVENI.icon, contentDescription = null) },
+                label = { Text(AppSection.NASTAVENI.label) },
                 colors = itemColors,
             )
         },
@@ -188,6 +215,7 @@ fun MainScreen() {
                     MapScreen(
                         onMarkerClick = { id, type -> backStack.add(Destinations.Detail(id, type)) },
                         onAddPlace = { backStack.add(Destinations.AddPlace) },
+                        onOpenList = { backStack.add(Destinations.List) },
                     )
                 }
 
@@ -205,6 +233,7 @@ fun MainScreen() {
                         onOpenAdmin = { backStack.add(Destinations.AdminQueue) },
                         onOpenAbout = { backStack.add(Destinations.About) },
                         onOpenArticles = { backStack.add(Destinations.Articles) },
+                        onOpenFavorites = { backStack.add(Destinations.Favorites) },
                     )
                 }
 

@@ -15,6 +15,7 @@ struct MapScreen: View {
     @State private var selected: PlaceItem?
     @State private var refreshing = false
     @State private var showAddPlace = false
+    @State private var showList = false
     @State private var nearestMessage: String?
     @State private var searchText = ""
     @State private var searchResults: [GeoResult] = []
@@ -74,6 +75,10 @@ struct MapScreen: View {
             }
             .sheet(isPresented: $showAddPlace) {
                 AddPlaceView()
+            }
+            .sheet(isPresented: $showList) {
+                PlacesListView()
+                    .presentationDragIndicator(.visible)
             }
             .alert("Offline mapa", isPresented: .init(
                 get: { toast != nil },
@@ -161,8 +166,12 @@ struct MapScreen: View {
     private var topControls: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                ModeSwitchPill()
                 Spacer(minLength: 0)
+                Button { showList = true } label: {
+                    MapRoundButtonLabel { Image(systemName: "list.bullet") }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Seznam míst")
                 locationButton
                 moreMenu
             }
@@ -240,7 +249,7 @@ struct MapScreen: View {
             case .done: toast = L("Mapa téhle oblasti je stažená pro offline použití.")
             case .tooLarge: toast = L("Vybraná oblast je na stažení moc velká. Přibližte mapu na menší oblast a zkuste to znovu.")
             case .failed: toast = L("Stahování mapy se nezdařilo. Zkuste to znovu s lepším připojením.")
-            case .unavailable: toast = L("Offline mapa funguje s mapou Mapy.com (Více → Mapa).")
+            case .unavailable: toast = L("Offline mapa funguje s mapou Mapy.com (Nastavení → Mapa).")
             }
         }
     }

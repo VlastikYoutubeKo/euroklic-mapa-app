@@ -60,6 +60,8 @@ interface EuroklicRepository {
     suspend fun getAllLocationsOnce(): List<WcLocationEntity>
     /** One-shot fetch of the cached WC rows for [ids] (no refresh side effect). */
     suspend fun getLocationsByIds(ids: List<Int>): List<WcLocationEntity>
+    /** True while the first/next places download is running: "nothing here yet" is not "offline". */
+    val refreshing: kotlinx.coroutines.flow.StateFlow<Boolean>
     suspend fun refreshLocations()
     suspend fun refreshPickupPoints()
     /** Anonymous vote via `/api_csrf.php` + `/api_vote.php`. Updates the Room row on success. */
@@ -134,7 +136,11 @@ class EuroklicRepositoryImpl internal constructor(
     override suspend fun getLocationsByIds(ids: List<Int>): List<WcLocationEntity> =
         if (ids.isEmpty()) emptyList() else dao.getLocationsByIds(ids)
 
+    private val _refreshing = kotlinx.coroutines.flow.MutableStateFlow(true)
+    override val refreshing: kotlinx.coroutines.flow.StateFlow<Boolean> = _refreshing
+
     override suspend fun refreshLocations() {
+        _refreshing.value = true
         try {
             val n = near()
             var raw = api.getLocations(near = n, radiusKm = n?.let { 500 }).features
@@ -151,6 +157,8 @@ class EuroklicRepositoryImpl internal constructor(
         } catch (e: Exception) {
             // Offline-first: keep serving the cache; the UI surfaces data age from sync_metadata.
             android.util.Log.w("EuroklicRepo", "refreshLocations failed", e)
+        } finally {
+            _refreshing.value = false
         }
     }
 
@@ -297,7 +305,7 @@ class EuroklicRepositoryImpl internal constructor(
                 401, 403 -> t("Přihlášení vypršelo. Přihlaste se prosím znovu.")
                 400 -> serverMessage(e) ?: t("Hlášení se nepodařilo odeslat (zkontrolujte vyplněná pole).")
                 404 -> t("Tohle místo se nepodařilo najít.")
-                409 -> t("Tohle už jste nahlásili — čeká to na vyřízení.")
+                409 -> t("Tohle místo jste už nahlásili.")
                 429 -> t("Za poslední hodinu jste toho nahlásili hodně. Zkuste to později.")
                 else -> "Chyba serveru (${e.code()})."
             },

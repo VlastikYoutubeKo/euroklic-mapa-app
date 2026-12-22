@@ -83,7 +83,8 @@ val ColorPickup = Color(0xFF64748B)
 val ColorAid = Color(0xFF0F766E)
 
 /** `"cd"` → true (official); everything else → community. Matches backend `source_group`. */
-fun isOfficialSource(source: String?): Boolean = source?.lowercase() == "cd"
+/** ČD stations and the official NRZP list of Euroklíč places (the server's `source_group`). */
+fun isOfficialSource(source: String?): Boolean = source?.lowercase() in setOf("cd", "nrzp")
 
 fun sourceColor(source: String?): Color =
     if (isOfficialSource(source)) ColorOfficial else ColorCommunity
@@ -95,6 +96,7 @@ fun sourceLabel(source: String?): String =
 /** The specific origin, shown only as a detail on the place screen. */
 fun originalSourceLabel(source: String?): String = when (source?.lowercase()) {
     "cd" -> t("České dráhy")
+    "nrzp" -> t("Seznam Euroklíč NRZP")
     "osm" -> "OpenStreetMap"
     "mapotic" -> "WCkompas (Mapotic)"
     "user" -> t("Přidáno uživatelem")

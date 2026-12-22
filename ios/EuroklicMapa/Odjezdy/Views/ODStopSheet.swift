@@ -13,6 +13,7 @@ struct ODDepartureRow: View {
         var parts: [String] = []
         if departure.terminatesHere { parts.append(L("konečná")) }
         if let p = departure.platform, !p.isEmpty { parts.append(L("nást. \(p)")) }
+        if departure.lowFloor == true { parts.append(L("nízkopodlažní")) }
         parts.append(departure.systemLabel)
         if let op = departure.operatorName, !op.isEmpty, op != departure.provider { parts.append(op) }
         if abs(departure.realTime.timeIntervalSince(departure.planned)) >= 60 {
@@ -41,6 +42,7 @@ struct ODDepartureRow: View {
             }
         }
         if let p = d.platform, !p.isEmpty { s += L(", nástupiště \(p)") }
+        if d.lowFloor == true { s += ", " + L("nízkopodlažní") }
         return s
     }
 
@@ -114,9 +116,6 @@ struct ODDepartureRow: View {
             if !departure.viaStops.isEmpty {
                 Text("Přes: \(departure.viaStops.joined(separator: ", "))")
             }
-            if departure.lowFloor == true {
-                Label("Nízkopodlažní vozidlo", systemImage: "figure.roll")
-            }
             Text("\(departure.type.label), \(departure.systemLabel)")
         }
         .font(.subheadline)
@@ -144,7 +143,7 @@ struct ODStopSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ODSignHeader(title: vm.stop.name, subtitle: ODProvider.label(vm.stop.provider)) {
+            ODSignHeader(title: vm.stop.name, subtitle: ODProvider.stopLabel(vm.stop.provider)) {
                 HStack(spacing: 0) {
                     favoriteButton
                     closeButton

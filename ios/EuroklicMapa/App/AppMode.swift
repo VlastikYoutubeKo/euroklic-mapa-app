@@ -37,3 +37,41 @@ struct ModePickerSection: View {
         }
     }
 }
+
+/// Which parts of the app the person wants. Whatever is switched off has no tab and no screen.
+enum AppModules: String, CaseIterable, Identifiable {
+    case both, toilets, transport
+
+    static let storageKey = "app_modules"
+    static let onboardingKey = "onboarding_done_v2"
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .both: return L("Toalety i doprava")
+        case .toilets: return L("Jen toalety")
+        case .transport: return L("Jen doprava")
+        }
+    }
+    var showsToilets: Bool { self != .transport }
+    var showsTransport: Bool { self != .toilets }
+}
+
+/// Nastavení: choose which parts of the app are on.
+struct ModulesPickerSection: View {
+    @AppStorage(AppModules.storageKey) private var modules: AppModules = .both
+
+    var body: some View {
+        Section {
+            Picker("Co v aplikaci chcete", selection: $modules) {
+                ForEach(AppModules.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } header: {
+            Text("Co v aplikaci chcete")
+        } footer: {
+            Text("Co vypnete, nemá v aplikaci záložku ani obrazovku. Kdykoli to můžete změnit.")
+        }
+    }
+}

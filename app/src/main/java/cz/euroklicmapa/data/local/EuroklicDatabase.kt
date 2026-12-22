@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncMetadataEntity::class,
         FavoriteEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class EuroklicDatabase : RoomDatabase() {
@@ -114,6 +114,14 @@ abstract class EuroklicDatabase : RoomDatabase() {
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE locations ADD COLUMN amenity TEXT")
+            }
+        }
+
+        /** `active_report` on locations: a public user report from the last 30 days. */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE locations ADD COLUMN activeReport TEXT")
+                db.execSQL("ALTER TABLE locations ADD COLUMN activeReportDate TEXT")
             }
         }
     }

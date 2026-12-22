@@ -31,6 +31,11 @@ struct PlaceItem: Identifiable, Hashable, Codable {
     let note: String?
     /// Tvrzení zdroje o stavu místa (např. „v OpenStreetMap vedeno jako vyřazené“), ne potvrzené zavření.
     var statusText: String? = nil
+    /// Public user report from the last 30 days: `ReportReason` wire value + `YYYY-MM-DD`.
+    var activeReport: String? = nil
+    var activeReportDate: String? = nil
+    /// Hours of the toilet itself; `openingHours` are those of the station hall.
+    var wcOpeningHours: String? = nil
     /// Raw `amenity` from the feed; see `isAid`.
     var amenity: String? = nil
 
@@ -53,7 +58,12 @@ struct PlaceItem: Identifiable, Hashable, Codable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    var isOfficialSource: Bool { source?.lowercased() == "cd" }
+    /// ČD stations and the official NRZP list of Euroklíč places (the server's `source_group`).
+    var isOfficialSource: Bool { ["cd", "nrzp"].contains(source?.lowercased() ?? "") }
+    var isCd: Bool { source?.lowercased() == "cd" }
+
+    /// NRZP and people write where exactly the place is; other sources only fill in boilerplate.
+    var describesPlace: Bool { !isPickup && ["nrzp", "user"].contains(source?.lowercased() ?? "") }
 
     var sourceLabel: String {
         if isPickup { return L("Výdejní místo klíče") }
@@ -166,11 +176,11 @@ extension VoteBadge {
 
 extension PlaceItem {
     var badgeColor: Color {
-        voteBadge(likes: likes, dislikes: dislikes, isCd: isOfficialSource).color
+        voteBadge(likes: likes, dislikes: dislikes, isCd: isCd).color
     }
 
     var badgeLabel: String? {
-        let badge = voteBadge(likes: likes, dislikes: dislikes, isCd: isOfficialSource)
+        let badge = voteBadge(likes: likes, dislikes: dislikes, isCd: isCd)
         return badge == .none ? nil : badge.label(likes: likes, dislikes: dislikes)
     }
 }

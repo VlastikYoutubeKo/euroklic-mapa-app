@@ -317,7 +317,6 @@ internal val ENGLISH: Map<String, String> = mapOf(
     "Zatím nejsou stažená žádná místa." to "No places downloaded yet.",
     "Přístup k poloze" to "Location access",
     "Polohu použijeme jen k seřazení míst podle vzdálenosti a k vycentrování " to "We use your location only to sort places by distance and to center ",
-    "mapy na vás. Nikam mimo appku ji neposíláme." to "the map on you. We never send it anywhere outside the app.",
     "Teď ne" to "Not now",
     "Vybraná oblast je na stažení moc velká. Přibližte " to "The selected area is too large to download. Zoom the ",
     "mapu na menší oblast a zkuste to znovu." to "map to a smaller area and try again.",

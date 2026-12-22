@@ -121,6 +121,18 @@ class EuroklicApplication : Application(), ImageLoaderFactory {
         _pendingAdminQueueNav.value = false
     }
 
+    /** Set by the Doprava screen's "Nastavení" tab: settings live in the toilet root, so switch there and open them. */
+    private val _pendingSettingsNav = MutableStateFlow(false)
+    val pendingSettingsNav: StateFlow<Boolean> = _pendingSettingsNav.asStateFlow()
+
+    fun requestSettingsNav() {
+        _pendingSettingsNav.value = true
+    }
+
+    fun consumeSettingsNav() {
+        _pendingSettingsNav.value = false
+    }
+
     /**
      * Set when a `euroklicmapa://detail?id=…&type=…` deep link is opened (routed through
      * [MainActivity]); consumed once by [ui.screens.MainScreen], which pushes
@@ -157,6 +169,7 @@ class EuroklicApplication : Application(), ImageLoaderFactory {
                 EuroklicDatabase.MIGRATION_8_9,
                 EuroklicDatabase.MIGRATION_9_10,
                 EuroklicDatabase.MIGRATION_10_11,
+                EuroklicDatabase.MIGRATION_11_12,
             )
             // Fallback for the un-migrated v1/v2/v3 gaps; from v4 on `favorites` is preserved.
             .fallbackToDestructiveMigration(dropAllTables = true)

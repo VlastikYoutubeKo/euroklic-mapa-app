@@ -3,6 +3,8 @@ import Foundation
 /// Chyby klienta odjezdy.online – česky, bez technických detailů.
 enum ODAPIError: LocalizedError {
     case offline
+    /// Connected, but no answer in time (a stop asked for the first time can take the server 15 s and more).
+    case slow
     case rateLimited(until: Date)
     case server(Int)
     case api(String)
@@ -12,6 +14,8 @@ enum ODAPIError: LocalizedError {
         switch self {
         case .offline:
             return L("Jste offline. Zkontrolujte připojení k internetu.")
+        case .slow:
+            return L("Server teď odpovídá pomalu. Za chvíli to zkusíme znovu.")
         case .rateLimited:
             return L("Server odjezdy.online je dočasně přetížený. Zkusíme to za chvilku.")
         case .server(let code):
@@ -25,6 +29,7 @@ enum ODAPIError: LocalizedError {
 
     var isOffline: Bool {
         if case .offline = self { return true }
+        if case .slow = self { return true }
         return false
     }
 }
@@ -186,8 +191,10 @@ actor ODAPIClient {
         } catch let error as URLError {
             switch error.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotConnectToHost,
-                 .cannotFindHost, .dnsLookupFailed, .timedOut, .internationalRoamingOff:
+                 .cannotFindHost, .dnsLookupFailed, .internationalRoamingOff:
                 throw ODAPIError.offline
+            case .timedOut:
+                throw ODAPIError.slow
             case .cancelled:
                 throw CancellationError()
             default:
