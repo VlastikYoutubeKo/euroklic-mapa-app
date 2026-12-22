@@ -7,6 +7,10 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.5 — 2026-12-22
+- Odjezdy: číslo vlaku je zase vidět u všech dopravců. Po změně na serveru chybělo zhruba u třetiny vlaků, hlavně v Jihočeském, Moravskoslezském, Zlínském a Královéhradeckém kraji.
+- Mapy ukazují logo Mapy.com a odkaz na autory mapových podkladů, jak to vyžadují podmínky Mapy.com.
+
 ## 1.7.4 — 2026-12-19
 - Plošiny, výtahy a bezbariérové vstupy se už neukazují jako toalety. Mají vlastní filtr „Plošiny a výtahy“, vlastní zelenomodrou značku a detail jasně říká, že to není toaleta a že místo nikdo neověřil. „Nejbližší toaleta“ je nikdy nevybere.
 - Oznámení od autora: když se změní něco důležitého (třeba se přeruší rozdávání klíčů), nahoře v aplikaci se ukáže oznámení, které jde zavřít. Zavřené oznámení se už neukáže znovu.

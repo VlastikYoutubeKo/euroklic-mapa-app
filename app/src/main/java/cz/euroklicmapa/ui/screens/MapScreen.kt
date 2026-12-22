@@ -321,6 +321,11 @@ fun MapScreen(
                 DataFreshnessBanner(dataSync)
             }
 
+            // Above the sheet, otherwise the mandatory credit would be hidden under it.
+            cz.euroklicmapa.ui.map.MapyAttribution(
+                Modifier.align(Alignment.BottomStart).padding(bottom = innerPadding.calculateBottomPadding()),
+            )
+
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

@@ -10,9 +10,12 @@ import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -102,9 +105,10 @@ fun RideRouteMap(
         },
     )
 
+    Box(modifier) {
     AndroidView(
         factory = { mapView },
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         update = { mv ->
             val key = "${journey.departure}|${journey.arrival}|$rideIndex|${destination?.lat}|${destination?.lng}|$follow"
             if (mv.tag != key) {
@@ -224,6 +228,8 @@ fun RideRouteMap(
             mv.invalidate()
         },
     )
+    MapyAttribution(Modifier.align(Alignment.BottomStart))
+    }
 
     DisposableEffect(Unit) {
         onDispose { mapView.onDetach() }

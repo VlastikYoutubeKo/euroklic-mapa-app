@@ -204,6 +204,8 @@ private fun ODMapTab(vm: ODViewModel, center: GeoPoint?, onOpenSearch: () -> Uni
                     cz.euroklicmapa.ui.components.MapFilterChip(type.label, type in state.filter) { vm.toggleType(type) }
                 }
             }
+            // At the top: the vehicle card covers the bottom of the map.
+            cz.euroklicmapa.ui.map.MapyAttribution()
             if (state.zoomedOutTooFar) Hint(t("Přibliž mapu, ať se zobrazí vozidla."))
             else if (state.totalInView > ODViewModel.MAX_MARKERS) Hint(t("Zobrazeno %s z %s vozidel. Přibliž mapu.", ODViewModel.MAX_MARKERS, state.totalInView))
             state.error?.let { Hint(it) }
@@ -310,7 +312,8 @@ private fun VehicleCard(
 private fun VehicleDetails(v: ODVehicle, info: ODVehicleInfo?, pending: Boolean, onOpenUrl: (String) -> Unit) {
     val rows = buildList {
         (info?.fleetNo?.takeIf { it.isNotBlank() } ?: v.fleetNo)?.let { add(t("Ev. č.") to it) }
-        (info?.plate?.takeIf { it.isNotBlank() } ?: v.plate)?.let { add(t("SPZ") to it) }
+        // Trains have no plate; some feeds put the train name there ("Os 4131").
+        (info?.plate?.takeIf { it.isNotBlank() } ?: v.plate)?.takeIf { ODVehicleType.of(v.type) != ODVehicleType.TRAIN }?.let { add(t("SPZ") to it) }
         val model = listOfNotNull(info?.manufacturer, info?.model?.takeIf { it != info.manufacturer } ?: v.attributes?.model)
             .distinct().joinToString(" ").takeIf { it.isNotBlank() }
         model?.let { add(t("Vůz") to listOfNotNull(it, info?.year).joinToString(" · ")) }

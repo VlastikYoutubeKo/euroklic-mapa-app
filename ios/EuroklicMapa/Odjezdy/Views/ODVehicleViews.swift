@@ -220,7 +220,7 @@ struct ODVehicleDetailSheet: View {
             if let s = i.year, !s.isEmpty { out.append((L("Rok výroby"), s)) }
             if let s = i.depot, !s.isEmpty { out.append((L("Vozovna"), s)) }
             if let s = i.fleetNo, !s.isEmpty { out.append((L("Evidenční číslo"), s)) }
-            if let s = i.plate, !s.isEmpty { out.append(("SPZ", s)) }
+            if v.type != .train, let s = i.plate, !s.isEmpty { out.append(("SPZ", s)) }
             if let s = i.equipment, !s.isEmpty { out.append((L("Vybavení"), s)) }
         }
         if vm.info?.fleetNo == nil, let e = v.fleetNo { out.append((L("Evidenční číslo"), e)) }

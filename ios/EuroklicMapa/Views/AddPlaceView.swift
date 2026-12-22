@@ -229,6 +229,7 @@ struct MapPickerView: View {
                 .padding(.vertical, 8)
                 .background(Capsule().fill(.regularMaterial))
         }
+        .overlay(alignment: .bottomLeading) { MapyAttribution().padding(.bottom, 16) }
         .overlay(alignment: .bottomTrailing) {
             Button {
                 if let c = location.lastLocation?.coordinate {

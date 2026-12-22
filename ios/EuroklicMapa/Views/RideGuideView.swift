@@ -232,6 +232,7 @@ struct RideGuideView: View {
                 .frame(height: 300)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .allowsHitTesting(false)
+                .overlay(alignment: .bottomLeading) { MapyAttribution() }
             VStack(spacing: 8) {
                 mapButton(follow ? "location.fill" : "location", label: follow ? L("Ukázat celou trasu") : L("Sledovat mou polohu")) {
                     follow.toggle()
@@ -339,6 +340,7 @@ private struct RideFullMap: View {
         NavigationStack {
             RideRouteMap(journey: journey, rideIndex: rideIndex, destination: destination, follow: follow)
                 .ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .bottomLeading) { MapyAttribution() }
                 .navigationTitle(L("Mapa"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

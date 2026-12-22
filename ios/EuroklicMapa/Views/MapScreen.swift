@@ -212,6 +212,8 @@ struct MapScreen: View {
             .padding(.horizontal)
 
             categoryChips
+            // At the top: the panel and the place card cover the bottom of the map.
+            MapyAttribution().frame(maxWidth: .infinity, alignment: .leading)
             if !network.isOnline {
                 Label("Offline režim · místa a mapa ze stažených dat", systemImage: "wifi.slash")
                     .font(.footnote.weight(.medium))
