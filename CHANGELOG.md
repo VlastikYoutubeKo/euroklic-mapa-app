@@ -9,6 +9,10 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 1.7.5 — 2026-12-22
+- Departures: train numbers are shown for all operators again. After a change on the server they were missing for about a third of trains.
+- Maps show the Mapy.com logo and a link to the map data authors, as the Mapy.com terms require.
+
 ## 1.7.4 — 2026-12-19
 - Wheelchair platforms, lifts and accessible entrances are no longer shown as toilets. They have their own filter "Platforms and lifts", their own teal marker, and the detail says plainly that it is not a toilet and that nobody has checked it. "Nearest toilet" never picks one.
 - Notices from the author: when something important changes (for example the key distribution is paused), a dismissible notice appears at the top of the app. Closed notices stay closed.

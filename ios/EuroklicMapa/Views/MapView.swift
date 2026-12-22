@@ -23,7 +23,7 @@ struct MapView: UIViewRepresentable {
         map.showsUserLocation = true
         map.preferredConfiguration = MKStandardMapConfiguration()
 
-        map.applyBasemap(provider, attribution: true)
+        map.applyBasemap(provider)
         context.coordinator.appliedProvider = provider
 
         // Start on CZ/SK (MKMapView would open on the whole world); the first
@@ -47,7 +47,7 @@ struct MapView: UIViewRepresentable {
             ), animated: false)
         }
         if context.coordinator.appliedProvider != provider {
-            map.applyBasemap(provider, attribution: true)
+            map.applyBasemap(provider)
             context.coordinator.appliedProvider = provider
         }
 

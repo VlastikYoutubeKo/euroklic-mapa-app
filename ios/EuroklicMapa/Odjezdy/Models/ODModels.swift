@@ -154,6 +154,8 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
     let delayMinutes: Int?
     let offline: Bool
     let tripId: String?
+    /// Číslo vlaku přímo ze serveru („3302“); v `line` je regionální linka („S3“), kde ji zná.
+    let serverTrainNumber: String?
     let spz: String?
     let evc: String?
     let wheelchair: Bool?
@@ -167,7 +169,7 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
     }
     enum LocKeys: String, CodingKey { case lat, lng, bearing }
     enum DelayKeys: String, CodingKey { case minutes, offline }
-    enum AttrKeys: String, CodingKey { case spz, evc, wheelchair, tripId }
+    enum AttrKeys: String, CodingKey { case spz, evc, wheelchair, tripId, trainNumber }
     enum MotionKeys: String, CodingKey { case vx, vy }
 
     init(from decoder: Decoder) throws {
@@ -205,11 +207,13 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
             self.evc = a.odString(.evc)
             self.wheelchair = a.odBool(.wheelchair)
             self.tripId = a.odString(.tripId)
+            self.serverTrainNumber = a.odString(.trainNumber)
         } else {
             self.spz = nil
             self.evc = nil
             self.wheelchair = nil
             self.tripId = nil
+            self.serverTrainNumber = nil
         }
         if let m = try? c.nestedContainer(keyedBy: MotionKeys.self, forKey: .motion) {
             let x = m.odDouble(.vx)
@@ -248,11 +252,12 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
 
     /// SPZ jen když to opravdu je SPZ (ne ev. č. v poli `spz`).
     var plate: String? {
-        guard let spz, !spz.isEmpty, spz != fleetNo else { return nil }
+        // Vlak SPZ nemá; některé zdroje sem dávají jméno vlaku („Os 4131“).
+        guard type != .train, let spz, !spz.isEmpty, spz != fleetNo else { return nil }
         return spz
     }
 
-    /// Číslo vlaku, pokud ho jde z dat vyčíst (GRAPP `CZPTT-train:6557`, DÚK kurz `U1/6557`,
+    /// Číslo vlaku: nejdřív pole ze serveru, jinak co jde z dat vyčíst (GRAPP `CZPTT-train:6557`, DÚK kurz `U1/6557`,
     /// PID `PID-1120_689_…`, IDOL `IDOL-1106-R1330`, IDSOK `IDSOK-K-3606`).
     var trainNumber: String? {
         guard type == .train else { return nil }
@@ -261,6 +266,7 @@ struct ODVehicle: Identifiable, Hashable, Decodable {
             guard (1...6).contains(digits.count), digits.allSatisfy(\.isNumber), s.prefix(s.count - digits.count).allSatisfy(\.isLetter) else { return nil }
             return String(digits)
         }
+        if let s = serverTrainNumber?.trimmingCharacters(in: .whitespaces), let n = number(s[...]) { return n }
         if provider == "CZPTT", let r = id.range(of: "train:") { return number(id[r.upperBound...]) }
         if let trip = tripId, trip.contains("/"), let last = trip.split(separator: "/").last, let n = number(last) { return n }
         if provider == "PID" {

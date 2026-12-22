@@ -24,36 +24,45 @@ enum MapProvider: String, CaseIterable, Identifiable {
     }
 }
 
-private let attributionTag = 7788
-
 extension MKMapView {
     /// Switches the basemap: Mapy.com raster tiles (needs the build-time key)
-    /// or Apple's own. Safe to call repeatedly; the Mapy.com attribution is
-    /// shown only while their tiles are.
-    func applyBasemap(_ provider: MapProvider, attribution: Bool = false) {
+    /// or Apple's own. Safe to call repeatedly. The screen has to show `MapyAttribution` over the map.
+    func applyBasemap(_ provider: MapProvider) {
         overlays.compactMap { $0 as? MKTileOverlay }.forEach { removeOverlay($0) }
-        viewWithTag(attributionTag)?.removeFromSuperview()
 
         guard provider == .mapy, !MapyTiles.urlTemplate.isEmpty else { return }
         let tiles = CachedTileOverlay(urlTemplate: MapyTiles.urlTemplate)
         tiles.tileSize = CGSize(width: 256, height: 256)
         tiles.canReplaceMapContent = true // raster tiles replace Apple's basemap
         addOverlay(tiles, level: .aboveLabels)
+    }
+}
 
-        guard attribution else { return }
-        // Mandatory Mapy.com attribution.
-        let label = UILabel()
-        label.tag = attributionTag
-        label.text = L(" © Seznam.cz a.s. a další")
-        label.font = .systemFont(ofSize: 10)
-        label.textColor = .darkGray
-        label.backgroundColor = .systemBackground.withAlphaComponent(0.7)
-        label.sizeToFit()
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 6),
-            label.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -2),
-        ])
+/// Logo and copyright that the Mapy.com terms require on every map with their tiles: logo at least 30 px tall
+/// linked to mapy.com, text linked to the copyright page. Shows nothing over Apple Maps.
+/// Keep it where no panel or sheet covers it.
+struct MapyAttribution: View {
+    @AppStorage(MapProvider.storageKey) private var provider: MapProvider = .mapy
+
+    var body: some View {
+        if provider == .mapy, !MapyTiles.urlTemplate.isEmpty {
+            HStack(spacing: 4) {
+                Link(destination: URL(string: "https://mapy.com/")!) {
+                    Image("MapyLogo").resizable().frame(width: 100, height: 30).frame(minHeight: 44)
+                }
+                .accessibilityLabel("Mapy.com")
+                Link(destination: URL(string: "https://api.mapy.com/copyright")!) {
+                    Text("© Seznam.cz a.s. a další")
+                        .font(.caption2)
+                        .foregroundStyle(Color.primary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Color(.systemBackground).opacity(0.85)))
+                        .frame(minHeight: 44)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(.horizontal, 8)
+        }
     }
 }

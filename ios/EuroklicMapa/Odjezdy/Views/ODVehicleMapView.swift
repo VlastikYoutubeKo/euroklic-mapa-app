@@ -194,7 +194,7 @@ struct ODVehicleMapView: UIViewRepresentable {
         map.pointOfInterestFilter = MKPointOfInterestFilter.excludingAll
         map.register(ODVehicleView.self, forAnnotationViewWithReuseIdentifier: "od-veh")
         map.register(ODStopView.self, forAnnotationViewWithReuseIdentifier: "od-stop")
-        map.applyBasemap(provider, attribution: true)
+        map.applyBasemap(provider)
         context.coordinator.appliedProvider = provider
 
         // Výchozí pohled: Česko (první poloha ho přesune na uživatele).
@@ -224,7 +224,7 @@ struct ODVehicleMapView: UIViewRepresentable {
             map.showsUserLocation = showsUserLocation
         }
         if co.appliedProvider != provider {
-            map.applyBasemap(provider, attribution: true)
+            map.applyBasemap(provider)
             co.appliedProvider = provider
         }
         if co.appliedDark != isDark {

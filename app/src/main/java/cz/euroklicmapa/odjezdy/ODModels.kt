@@ -30,6 +30,8 @@ data class ODAttributes(
     val carrier: String? = null,
     val saUrl: String? = null,
     val tripId: String? = null,
+    /** Train number from the server ("3302"); `line` holds the regional line ("S3") where it is known. */
+    val trainNumber: String? = null,
 )
 
 @Serializable
@@ -52,7 +54,7 @@ data class ODVehicle(
 
     /** Licence plate when `spz` really is one (not just the fleet number). */
     val plate: String?
-        get() = attributes?.spz?.takeIf { it.isNotBlank() && provider != "PID" && !it.matches(Regex("""\d{1,6}""")) }
+        get() = attributes?.spz?.takeIf { !isTrain && it.isNotBlank() && provider != "PID" && !it.matches(Regex("""\d{1,6}""")) }
 
     /** `"N/A"` or blank means the vehicle is out of service / in the depot; a train without a line but with a number and destination runs. */
     val inService: Boolean
@@ -66,12 +68,13 @@ data class ODVehicle(
     private val isTrain: Boolean get() = ODVehicleType.of(type) == ODVehicleType.TRAIN
 
     /**
-     * Train number when the data reveals it: GRAPP `CZPTT-train:6557`, DÚK run `U1/6557`, PID `PID-1120_689_…`,
+     * Train number: the server's own field first, otherwise what the data reveals: GRAPP `CZPTT-train:6557`, DÚK run `U1/6557`, PID `PID-1120_689_…`,
      * IDOL `IDOL-1106-R1330`, IDSOK `IDSOK-K-3606`. Elsewhere the end of the id is the vehicle, not the train.
      */
     val trainNumber: String?
         get() {
             if (!isTrain) return null
+            attributes?.trainNumber?.trim()?.let(::trainNo)?.let { return it }
             val trip = attributes?.tripId
             return when {
                 provider == "CZPTT" && id.contains("train:") -> trainNo(id.substringAfter("train:"))

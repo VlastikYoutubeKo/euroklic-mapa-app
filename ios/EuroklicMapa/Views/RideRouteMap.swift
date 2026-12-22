@@ -20,7 +20,7 @@ struct RideRouteMap: UIViewRepresentable {
         map.showsUserLocation = true
         map.isRotateEnabled = false
         map.preferredConfiguration = MKStandardMapConfiguration()
-        map.applyBasemap(MapProvider.stored, attribution: true)
+        map.applyBasemap(MapProvider.stored)
         map.isAccessibilityElement = false
         map.isScrollEnabled = interactive
         map.isZoomEnabled = interactive

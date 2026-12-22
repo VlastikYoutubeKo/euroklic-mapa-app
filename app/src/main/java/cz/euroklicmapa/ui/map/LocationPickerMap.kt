@@ -32,7 +32,6 @@ import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.CopyrightOverlay
 
 /**
  * Google-Maps-style "move the map under a fixed pin" picker. The pin never moves; the map does.
@@ -63,12 +62,6 @@ fun LocationPickerMap(
             maxZoomLevel = 19.0
             controller.setZoom(16.0)
             controller.setCenter(initial)
-            overlays.add(
-                CopyrightOverlay(context).apply {
-                    setAlignRight(false)
-                    setAlignBottom(true)
-                },
-            )
             addMapListener(
                 DelayedMapListener(
                     object : MapListener {
@@ -109,6 +102,7 @@ fun LocationPickerMap(
 
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        MapyAttribution(Modifier.align(Alignment.BottomStart))
         Icon(
             Icons.Rounded.Place,
             contentDescription = t("Značka polohy"),

@@ -8,6 +8,10 @@ It is published as a GitHub *pre-release* (never "latest", so stable users are n
 these files, and the iOS beta source lists it. Heading format: `## <version> — <date>`, items are `- ` bullets;
 `[Android]` / `[iOS]` prefixes work as in `CHANGELOG.md`. Keep both files in sync.
 
+## 2.0.0-beta.2 — 2026-12-22
+- Departures: train numbers are shown for all operators again. After a change on the server they were missing for about a third of trains.
+- Maps show the Mapy.com logo and a link to the map data authors, as the Mapy.com terms require.
+
 ## 2.0.0-beta.1 — 2026-12-22
 - New controls for the whole app: only three tabs at the bottom, Toilets, Transport and Settings. You start on the map; the list of places, search and saved stops open from it, saved places are in Settings.
 - On first launch you choose what you want: toilets, transport, or both. Whatever you switch off is not shown in the app. You can change it any time in Settings. No sign-in needed.

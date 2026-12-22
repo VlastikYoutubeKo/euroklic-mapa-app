@@ -2,9 +2,12 @@ package cz.euroklicmapa.ui.map
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import cz.euroklicmapa.ui.theme.EuroklicTheme
@@ -38,9 +41,10 @@ fun MiniMap(lat: Double, lon: Double, modifier: Modifier = Modifier) {
         }
     }
 
+    Box(modifier) {
     AndroidView(
         factory = { mapView },
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         update = { mv ->
             val point = GeoPoint(lat, lon)
             mv.controller.setCenter(point)
@@ -56,6 +60,8 @@ fun MiniMap(lat: Double, lon: Double, modifier: Modifier = Modifier) {
             mv.invalidate()
         },
     )
+    MapyAttribution(Modifier.align(Alignment.BottomStart))
+    }
 
     DisposableEffect(Unit) {
         onDispose { mapView.onDetach() }

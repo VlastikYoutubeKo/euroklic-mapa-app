@@ -4,11 +4,13 @@ import XCTest
 final class VehicleLabelTests: XCTestCase {
     private func v(_ id: String, _ provider: String, type: String = "train", line: String = "U1",
                    lat: Double = 50.64, lng: Double = 13.78, tripId: String? = nil,
-                   evc: String? = nil, spz: String? = nil, destination: String = "Děčín") throws -> ODVehicle {
+                   evc: String? = nil, spz: String? = nil, destination: String = "Děčín",
+                   trainNumber: Any? = nil) throws -> ODVehicle {
         var attrs: [String: Any] = [:]
         if let tripId { attrs["tripId"] = tripId }
         if let evc { attrs["evc"] = evc }
         if let spz { attrs["spz"] = spz }
+        if let trainNumber { attrs["trainNumber"] = trainNumber }
         let obj: [String: Any] = [
             "id": id, "provider": provider, "type": type, "line": line, "destination": destination,
             "location": ["lat": lat, "lng": lng], "attributes": attrs,
@@ -24,6 +26,19 @@ final class VehicleLabelTests: XCTestCase {
         XCTAssertEqual(try v("IDSOK-K-3606", "IDSOK", line: "").trainNumber, "3606")
         XCTAssertNil(try v("DUK-20015", "DUK").trainNumber)
         XCTAssertNil(try v("DUK-807", "DUK", type: "bus", tripId: "485/140").trainNumber)
+    }
+
+    func testTrainNumberFromServerField() throws {
+        // The line is the regional one, the id is the vehicle: only the field knows the number.
+        let odis = try v("ODIS-1", "ODIS", line: "S3", trainNumber: "3302")
+        XCTAssertEqual(odis.trainNumber, "3302")
+        XCTAssertEqual(odis.displayLine, "S3")
+        // A train name in the plate field is not a plate.
+        XCTAssertNil(try v("ZLIN-1", "ZLIN", line: "S6", spz: "Os 4131").plate)
+        XCTAssertEqual(try v("ODIS-1", "ODIS", line: "S3", trainNumber: 3302).trainNumber, "3302")
+        // A blank field falls back to the id.
+        XCTAssertEqual(try v("CZPTT-train:6557", "CZPTT", trainNumber: "").trainNumber, "6557")
+        XCTAssertNil(try v("BUS-1", "ODIS", type: "bus", trainNumber: "3302").trainNumber)
     }
 
     func testTrainNameBecomesNumber() throws {

@@ -18,9 +18,10 @@ class VehicleLabelTest {
         evc: String? = null,
         spz: String? = null,
         destination: String? = "Děčín",
+        trainNumber: String? = null,
     ) = ODVehicle(
         id = id, provider = provider, type = type, line = line, destination = destination,
-        location = ODLocation(lat, lng), attributes = ODAttributes(evc = evc, spz = spz, tripId = tripId),
+        location = ODLocation(lat, lng), attributes = ODAttributes(evc = evc, spz = spz, tripId = tripId, trainNumber = trainNumber),
     )
 
     @Test
@@ -33,6 +34,20 @@ class VehicleLabelTest {
         // DÚK without a run: the id is the vehicle, not the train.
         assertNull(v("DUK-20015", "DUK").trainNumber)
         assertNull(v("DUK-807", "DUK", type = "bus", tripId = "485/140").trainNumber)
+    }
+
+    @Test
+    fun trainNumberFromServerField() {
+        // The line is the regional one, the id is the vehicle: only the field knows the number.
+        val odis = v("ODIS-1", "ODIS", line = "S3", trainNumber = "3302")
+        assertEquals("3302", odis.trainNumber)
+        assertEquals("S3", odis.displayLine)
+        // A train name in the plate field is not a plate.
+        assertNull(v("ZLIN-1", "ZLIN", line = "S6", spz = "Os 4131").plate)
+        assertEquals("8961", v("JIKORD-7", "JIKORD", line = "", trainNumber = "Os8961").badgeText)
+        // A blank or senseless field falls back to the id.
+        assertEquals("6557", v("CZPTT-train:6557", "CZPTT", trainNumber = "").trainNumber)
+        assertNull(v("BUS-1", "ODIS", type = "bus", trainNumber = "3302").trainNumber)
     }
 
     @Test

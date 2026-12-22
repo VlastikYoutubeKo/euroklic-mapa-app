@@ -67,6 +67,8 @@ struct ODMapTab: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 filterRow
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                // At the top: the stop panel and the vehicle card cover the bottom of the map.
+                MapyAttribution().frame(maxWidth: .infinity, alignment: .leading)
                 notices
                 Spacer(minLength: 0)
                 if let v = vm.selectedVehicle {

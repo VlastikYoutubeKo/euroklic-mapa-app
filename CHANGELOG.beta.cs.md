@@ -8,6 +8,10 @@ Vyjde jako GitHub *pre-release* (nikdy ne „latest“, takže stabilní uživat
 z těchto souborů a uvede ji i iOS beta zdroj. Nadpis sekce `## <verze> — <datum>`, položky jsou odrážky `- `;
 značky `[Android]` / `[iOS]` fungují stejně jako v `CHANGELOG.md`.
 
+## 2.0.0-beta.2 — 2026-12-22
+- Odjezdy: číslo vlaku je zase vidět u všech dopravců. Po změně na serveru chybělo zhruba u třetiny vlaků, hlavně v Jihočeském, Moravskoslezském, Zlínském a Královéhradeckém kraji.
+- Mapy ukazují logo Mapy.com a odkaz na autory mapových podkladů, jak to vyžadují podmínky Mapy.com.
+
 ## 2.0.0-beta.1 — 2026-12-22
 - Nové ovládání celé aplikace: dole jsou jen tři záložky, Toalety, Doprava a Nastavení. Začíná se rovnou mapou; seznam míst, hledání i oblíbené zastávky otevřete z ní, oblíbená místa najdete v Nastavení.
 - Při prvním spuštění si vyberete, co chcete: toalety, dopravu, nebo obojí. Co vypnete, v aplikaci neuvidíte. Změnit to jde kdykoli v Nastavení. Přihlášení není potřeba.

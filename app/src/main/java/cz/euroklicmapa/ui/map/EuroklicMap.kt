@@ -33,7 +33,6 @@ import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.simplefastpoint.SimpleFastPointOverlay
@@ -161,13 +160,6 @@ fun EuroklicMap(
                         override fun longPressHelper(p: GeoPoint?): Boolean = false
                     },
                 ),
-            )
-            overlays.add(
-                // Bottom-left so it never fights the FAB.
-                CopyrightOverlay(context).apply {
-                    setAlignRight(false)
-                    setAlignBottom(true)
-                },
             )
             // Re-cluster / re-draw markers after any pan or zoom (debounced).
             addMapListener(
