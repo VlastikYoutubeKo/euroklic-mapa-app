@@ -10,6 +10,10 @@ struct EuroklicMapaApp: App {
     @StateObject private var route = RouteStore()
     @StateObject private var rideGuide = RideGuideStore()
 
+    init() {
+        Task.detached(priority: .utility) { MapyTiles.deleteStored() }
+    }
+
     var body: some Scene {
         WindowGroup {
             AppEntryView()

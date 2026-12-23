@@ -8,6 +8,10 @@ It is published as a GitHub *pre-release* (never "latest", so stable users are n
 these files, and the iOS beta source lists it. Heading format: `## <version> — <date>`, items are `- ` bullets;
 `[Android]` / `[iOS]` prefixes work as in `CHANGELOG.md`. Keep both files in sync.
 
+## 2.0.0-beta.3 — 2026-12-23
+- Mapy.com map tiles are no longer stored on the phone, because their terms forbid it. Without a connection you will see the places and their details, but not the map background. Downloading an area in advance is gone, and tiles saved earlier are deleted after the update.
+- Toilet map: "Add place" has its own button.
+
 ## 2.0.0-beta.2 — 2026-12-22
 - Departures: train numbers are shown for all operators again. After a change on the server they were missing for about a third of trains.
 - Maps show the Mapy.com logo and a link to the map data authors, as the Mapy.com terms require.

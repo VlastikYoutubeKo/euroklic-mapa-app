@@ -10,7 +10,6 @@ import cz.euroklicmapa.ui.theme.contrastBorder
 import android.Manifest
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,9 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Directions
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -97,8 +94,6 @@ import cz.euroklicmapa.ui.components.StatusBadge
 import cz.euroklicmapa.ui.map.CameraPos
 import cz.euroklicmapa.ui.map.EuroklicMap
 import cz.euroklicmapa.ui.map.MapMarker
-import cz.euroklicmapa.ui.map.OfflineDownloadResult
-import cz.euroklicmapa.ui.map.startOfflineDownload
 import cz.euroklicmapa.ui.theme.EuroklicTheme
 import cz.euroklicmapa.ui.viewmodel.MapViewModel
 import cz.euroklicmapa.ui.viewmodel.MapViewModelFactory
@@ -153,13 +148,17 @@ fun MapScreen(
     var selectedMarker by remember { mutableStateOf<MapMarker?>(null) }
     var showRationale by remember { mutableStateOf(false) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
-    // Offline mode: without a network the map reads only the on-disk tile cache (no failing
-    // downloads, no blank-tile flicker); it flips back automatically when the network returns.
+    // Without a network the map does not even try to download tiles (none are stored on the phone).
     val online by cz.euroklicmapa.util.rememberIsOnline()
-    LaunchedEffect(mapViewRef, online) { mapViewRef?.setUseDataConnection(online) }
-    var downloadState by remember { mutableStateOf<OfflineDownloadResult?>(null) }
-    val downloading = downloadState is OfflineDownloadResult.Started || downloadState is OfflineDownloadResult.Progress
-    var secondaryActionsExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(mapViewRef, online) {
+        mapViewRef?.setUseDataConnection(online)
+        // Back online: redraw so the missing tiles are requested without waiting for a pan. Repeated, because
+        // the network is often not usable yet at the moment it is reported.
+        if (online) repeat(3) {
+            kotlinx.coroutines.delay(3_000)
+            mapViewRef?.invalidate()
+        }
+    }
 
     // The map camera the user last left — persisted through onSaveInstanceState (config change
     // *and* process death) so a cold start restores the view instead of snapping to the CZ/SK
@@ -341,102 +340,16 @@ fun MapScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Two secondary actions (offline download, add place) collapse behind one toggle
-                // — three permanently-stacked FABs read as clutter next to the primary one below.
-                AnimatedVisibility(visible = secondaryActionsExpanded) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        // Offline-tile download for the current viewport — a deliberate, bounded
-                        // action (see startOfflineDownload's MAX_TILES guard), not a "cache
-                        // everything" toggle.
-                        SmallFloatingActionButton(
-                    modifier = variantFabModifier(),
-                    elevation = variantFabElevation(),
-                    shape = if (EuroklicTheme.variant == cz.euroklicmapa.data.prefs.DesignVariant.SOUCASNY) EuroklicTheme.shapes.small else EuroklicTheme.shapes.fab,
-                            onClick = {
-                                val mv = mapViewRef
-                                if (mv == null || downloading) return@SmallFloatingActionButton
-                                secondaryActionsExpanded = false
-                                if (!online) {
-                                    Toast.makeText(
-                                        context,
-                                        t("Jste offline. Mapu jde stáhnout jen s připojením."),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                    return@SmallFloatingActionButton
-                                }
-                                startOfflineDownload(mv, context) { result ->
-                                    downloadState = result
-                                    when (result) {
-                                        is OfflineDownloadResult.TooLarge -> Toast.makeText(
-                                            context,
-                                            t("Vybraná oblast je na stažení moc velká. Přibližte ") +
-                                                t("mapu na menší oblast a zkuste to znovu."),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                        is OfflineDownloadResult.Done -> Toast.makeText(
-                                            context,
-                                            t("Mapa téhle oblasti je stažená pro offline použití."),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                        is OfflineDownloadResult.Failed -> Toast.makeText(
-                                            context,
-                                            t("Stahování mapy se nezdařilo. Zkuste to znovu s ") +
-                                                t("lepším připojením."),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                        else -> {}
-                                    }
-                                }
-                            },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ) {
-                            if (downloading) {
-                                val percent = (downloadState as? OfflineDownloadResult.Progress)?.percent ?: 0
-                                CircularProgressIndicator(
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .semantics {
-                                            contentDescription = t("Stahuji mapu pro offline použití, %s %%", percent)
-                                        },
-                                )
-                            } else {
-                                Icon(Icons.Rounded.CloudDownload, contentDescription = t("Stáhnout mapu pro offline použití"))
-                            }
-                        }
-                        // Same "Přidat místo" action as More, just reachable without leaving
-                        // the map.
-                        SmallFloatingActionButton(
-                    modifier = variantFabModifier(),
-                    elevation = variantFabElevation(),
-                    shape = if (EuroklicTheme.variant == cz.euroklicmapa.data.prefs.DesignVariant.SOUCASNY) EuroklicTheme.shapes.small else EuroklicTheme.shapes.fab,
-                            onClick = {
-                                secondaryActionsExpanded = false
-                                if (loggedIn) onAddPlace() else showLoginDialog = true
-                            },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = t("Přidat místo"))
-                        }
-                    }
-                }
+                // Same "Přidat místo" action as in the settings, just reachable without leaving the map.
                 SmallFloatingActionButton(
                     modifier = variantFabModifier(),
                     elevation = variantFabElevation(),
                     shape = if (EuroklicTheme.variant == cz.euroklicmapa.data.prefs.DesignVariant.SOUCASNY) EuroklicTheme.shapes.small else EuroklicTheme.shapes.fab,
-                    onClick = { secondaryActionsExpanded = !secondaryActionsExpanded },
+                    onClick = { if (loggedIn) onAddPlace() else showLoginDialog = true },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
-                    Icon(
-                        if (secondaryActionsExpanded) Icons.Rounded.Close else Icons.Rounded.MoreHoriz,
-                        contentDescription = if (secondaryActionsExpanded) t("Zavřít další akce") else t("Další akce"),
-                    )
+                    Icon(Icons.Rounded.Add, contentDescription = t("Přidat místo"))
                 }
                 // The app's one question, one tap away — mirrors the website's
                 // "Najít nejbližší WC (GPS)". Refreshes the fix, recentres on the nearest

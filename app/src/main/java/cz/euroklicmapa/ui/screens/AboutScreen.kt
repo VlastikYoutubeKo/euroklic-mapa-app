@@ -267,7 +267,7 @@ private val FAQ_ITEMS = listOf(
         t("Databáze je otevřená komunitě — každý uživatel může přes interaktivní mapu nahlásit ") +
         t("nefunkční WC, nebo naopak přidat nové místo."),
     t("Můžu si mapu stáhnout do mobilu?") to
-        t("Ano — a tahle appka je přesně to. Funguje i offline nad staženými daty."),
+        t("Ano — a tahle appka je přesně to. Seznam a detaily míst fungují i offline."),
     t("Jak mohu pomoci?") to
         t("Nejvíce pomůžete tím, že budete databázi udržovat aktuální. Pokud narazíte na Eurozámek, ") +
         t("který na mapě chybí, přidejte ho. Pokud dorazíte k toaletě, která je trvale zamčená nebo ") +

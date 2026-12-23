@@ -399,14 +399,7 @@
 "Odjezdy" = "Departures";
 "Přepnout na režim Odjezdy" = "Switch to Departures mode";
 "Zpět na Euroklíč Mapu" = "Back to Euroklíč Mapa";
-"Offline režim · místa a mapa ze stažených dat" = "Offline mode · places and map from downloaded data";
-"Jste offline. Mapu jde stáhnout jen s připojením." = "You're offline. The map can only be downloaded while connected.";
-"Mapa téhle oblasti je stažená pro offline použití." = "This area's map is downloaded for offline use.";
-"Vybraná oblast je na stažení moc velká. Přibližte mapu na menší oblast a zkuste to znovu." = "The selected area is too large to download. Zoom in to a smaller area and try again.";
-"Stahování mapy se nezdařilo. Zkuste to znovu s lepším připojením." = "Map download failed. Try again with a better connection.";
-"Offline mapa funguje s mapou Mapy.com (Více → Mapa)." = "Offline maps work with the Mapy.com map (More → Map).";
-"Offline mapa" = "Offline map";
-"Stáhnout mapu pro offline použití" = "Download map for offline use";
+"Jste offline · místa jsou ze stažených dat, mapa se nenačte" = "You're offline · places are from downloaded data, the map won't load";
 "Pomoci vylepšit aplikaci anonymním měřením" = "Help improve the app with anonymous statistics";
 "Zásady ochrany osobních údajů" = "Privacy policy";
 "Podmínky použití" = "Terms of use";
@@ -438,7 +431,6 @@
 "Import se nedokončil: oblíbená místa se doplnila, oblíbené zastávky a nastavení ne. Zkuste import znovu, nic se nezdvojí." = "The import did not finish: favourite places were added, favourite stops and settings were not. Try the import again, nothing will be duplicated.";
 "Zatím nic v oblíbených" = "Nothing in favourites yet";
 "V detailu místa klepněte na záložku, ať se sem místo uloží." = "Tap the bookmark in a place's details to save it here.";
-"Další akce" = "More actions";
 "Vítejte v Euroklíč Mapě" = "Welcome to Euroklíč Mapa";
 "Najděte vhodnou toaletu" = "Find a suitable toilet";
 "Euroklíč je univerzální klíč k vybraným bezbariérovým toaletám. Appka vám pomůže najít místa a informace o přístupu." = "Eurokey is a universal key to selected accessible toilets. The app helps you find places and access information.";
@@ -638,4 +630,3 @@
 "Moderátoři u fotek, komentářů a hlášení vidí vaše jméno, proto se nejdřív přihlaste." = "Moderators see your name with photos, comments and reports, so please log in first.";
 "Server teď odpovídá pomalu. Za chvíli to zkusíme znovu." = "The server is slow right now. We'll try again in a moment.";
 "Jízdní řády" = "Timetables";
-"Offline mapa funguje s mapou Mapy.com (Nastavení → Mapa)." = "The offline map works with the Mapy.com map (Settings → Map).";

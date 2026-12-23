@@ -34,5 +34,5 @@ na vhodném místě pro cestující s omezenou mobilitou. Rád poskytnu podklady
 ## Krátký příspěvek (sociální sítě, fóra)
 
 Dělám bezplatnou mapu bezbariérových WC na Euroklíč (ČR, SR, DE, AT, CH): seřazená podle vzdálenosti, s fotkami
-a otevírací dobou, funguje i offline a nemá reklamy. Android a iPhone, kód je open source.
+a otevírací dobou, seznam míst funguje i offline a nemá reklamy. Android a iPhone, kód je open source.
 Chybí vám ve vašem městě nějaké místo? Dá se přidat přímo v aplikaci. https://euroklic.odjezdy.online

@@ -9,6 +9,10 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 1.7.6 — 2026-12-23
+- Mapy.com map tiles are no longer stored on the phone, because their terms forbid it. Without a connection you will see the places and their details, but not the map background. Downloading an area in advance is gone, and tiles saved earlier are deleted after the update.
+- Toilet map: "Add place" has its own button.
+
 ## 1.7.5 — 2026-12-22
 - Departures: train numbers are shown for all operators again. After a change on the server they were missing for about a third of trains.
 - Maps show the Mapy.com logo and a link to the map data authors, as the Mapy.com terms require.

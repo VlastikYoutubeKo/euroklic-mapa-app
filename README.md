@@ -12,7 +12,7 @@ Pro lidi s omezenou mobilitou, seniory a rodiče s kočárky.
   <img src="https://euroklic.odjezdy.online/sideload/screens/ios-3.jpg" width="170" alt="Seznam míst">
 </p>
 
-- **Funguje i bez signálu.** Stažená místa a mapa oblasti zůstanou po ruce offline.
+- **Funguje i bez signálu.** Stažená místa a jejich detaily zůstanou po ruce offline (podklad mapy potřebuje připojení).
 - **Soukromí.** Poloha se používá jen k seřazení míst a vycentrování mapy a nikam se neodesílá. Dobrovolné anonymní měření je ve výchozím stavu vypnuté, viz [PRIVACY.md](PRIVACY.md).
 - **Dělá ji komunita.** Chybějící místo přidáš s fotkou, potvrdíš hlasem, že funguje, nebo nahlásíš problém.
 - **Přístupnost je podmínka, ne funkce:** velké cíle, vysoký kontrast, TalkBack a VoiceOver, světlý i tmavý režim, česky i anglicky.

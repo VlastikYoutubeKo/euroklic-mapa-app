@@ -24,10 +24,6 @@ struct MapScreen: View {
     @FocusState private var searchFocused: Bool
     @AppStorage(MapProvider.storageKey) private var mapProvider: MapProvider = .mapy
     @ObservedObject private var network = NetworkMonitor.shared
-    @StateObject private var viewport = MapViewport()
-    @State private var downloading = false
-    @State private var downloadProgress = 0.0
-    @State private var toast: String?
 
     var body: some View {
         NavigationStack {
@@ -38,7 +34,6 @@ struct MapScreen: View {
                     userLocation: location.lastLocation,
                     provider: mapProvider,
                     recenterTarget: recenterTarget,
-                    viewport: viewport,
                     route: route.polyline,
                     onSelect: { selected = $0 },
                 )
@@ -80,14 +75,6 @@ struct MapScreen: View {
                 PlacesListView()
                     .presentationDragIndicator(.visible)
             }
-            .alert("Offline mapa", isPresented: .init(
-                get: { toast != nil },
-                set: { if !$0 { toast = nil } },
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(toast ?? "")
-            }
             .alert("Nejbližší WC", isPresented: .init(
                 get: { nearestMessage != nil },
                 set: { if !$0 { nearestMessage = nil } },
@@ -102,24 +89,9 @@ struct MapScreen: View {
         }
     }
 
-    /// Secondary actions live in one small menu in the top row so the map stays calm.
-    private var moreMenu: some View {
-        Menu {
-            Button { showAddPlace = true } label: { Label("Přidat místo", systemImage: "plus") }
-            Button(action: downloadMap) { Label("Stáhnout mapu pro offline použití", systemImage: "arrow.down.circle") }
-                .disabled(downloading)
-        } label: {
-            MapRoundButtonLabel {
-                if downloading {
-                    ProgressView(value: downloadProgress).progressViewStyle(.circular)
-                } else {
-                    Image(systemName: "ellipsis")
-                }
-            }
-            // On the label itself: a Menu's own label modifier does not reach VoiceOver.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L("Další akce"))
-        }
+    private var addButton: some View {
+        Button { showAddPlace = true } label: { MapRoundButtonLabel { Image(systemName: "plus") } }
+            .accessibilityLabel(L("Přidat místo"))
     }
 
     /// Same place and look as the location button on the Odjezdy map.
@@ -173,7 +145,7 @@ struct MapScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Seznam míst")
                 locationButton
-                moreMenu
+                addButton
             }
             .padding(.horizontal)
             VStack(spacing: 0) {
@@ -224,34 +196,11 @@ struct MapScreen: View {
             // At the top: the panel and the place card cover the bottom of the map.
             MapyAttribution().frame(maxWidth: .infinity, alignment: .leading)
             if !network.isOnline {
-                Label("Offline režim · místa a mapa ze stažených dat", systemImage: "wifi.slash")
+                Label("Jste offline · místa jsou ze stažených dat, mapa se nenačte", systemImage: "wifi.slash")
                     .font(.footnote.weight(.medium))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(Capsule().fill(.regularMaterial))
-            }
-        }
-    }
-
-    /// Pre-fills the on-disk tile cache for the visible area (Mapy.com only).
-    private func downloadMap() {
-        guard !downloading else { return }
-        guard network.isOnline else {
-            toast = L("Jste offline. Mapu jde stáhnout jen s připojením.")
-            return
-        }
-        let rect = viewport.rect
-        guard !rect.isNull else { return }
-        downloading = true
-        downloadProgress = 0
-        Task {
-            let outcome = await OfflineTiles.prefetch(visible: rect) { downloadProgress = $0 }
-            downloading = false
-            switch outcome {
-            case .done: toast = L("Mapa téhle oblasti je stažená pro offline použití.")
-            case .tooLarge: toast = L("Vybraná oblast je na stažení moc velká. Přibližte mapu na menší oblast a zkuste to znovu.")
-            case .failed: toast = L("Stahování mapy se nezdařilo. Zkuste to znovu s lepším připojením.")
-            case .unavailable: toast = L("Offline mapa funguje s mapou Mapy.com (Nastavení → Mapa).")
             }
         }
     }

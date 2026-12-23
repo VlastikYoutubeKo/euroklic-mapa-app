@@ -8,6 +8,10 @@ Vyjde jako GitHub *pre-release* (nikdy ne „latest“, takže stabilní uživat
 z těchto souborů a uvede ji i iOS beta zdroj. Nadpis sekce `## <verze> — <datum>`, položky jsou odrážky `- `;
 značky `[Android]` / `[iOS]` fungují stejně jako v `CHANGELOG.md`.
 
+## 2.0.0-beta.3 — 2026-12-23
+- Mapové podklady Mapy.com se už do telefonu neukládají, zakazují to jejich podmínky. Bez připojení proto uvidíte místa a jejich detaily, ale ne podklad mapy. Stažení mapy oblasti předem jsme odebrali a dříve uložené podklady aplikace po aktualizaci smaže.
+- Mapa toalet: „Přidat místo“ má vlastní tlačítko.
+
 ## 2.0.0-beta.2 — 2026-12-22
 - Odjezdy: číslo vlaku je zase vidět u všech dopravců. Po změně na serveru chybělo zhruba u třetiny vlaků, hlavně v Jihočeském, Moravskoslezském, Zlínském a Královéhradeckém kraji.
 - Mapy ukazují logo Mapy.com a odkaz na autory mapových podkladů, jak to vyžadují podmínky Mapy.com.

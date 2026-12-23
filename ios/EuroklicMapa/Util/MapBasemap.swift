@@ -31,7 +31,7 @@ extension MKMapView {
         overlays.compactMap { $0 as? MKTileOverlay }.forEach { removeOverlay($0) }
 
         guard provider == .mapy, !MapyTiles.urlTemplate.isEmpty else { return }
-        let tiles = CachedTileOverlay(urlTemplate: MapyTiles.urlTemplate)
+        let tiles = MapyTileOverlay(urlTemplate: MapyTiles.urlTemplate)
         tiles.tileSize = CGSize(width: 256, height: 256)
         tiles.canReplaceMapContent = true // raster tiles replace Apple's basemap
         addOverlay(tiles, level: .aboveLabels)

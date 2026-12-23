@@ -17,9 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
-import cz.euroklicmapa.ui.map.MapyCzTileSource
 import cz.euroklicmapa.util.t
-import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -30,7 +28,6 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
-import java.io.File
 
 /** Brand-independent colours per vehicle type (match the web: bus blue, tram red, train green). */
 fun vehicleColor(type: String?): Int = when (ODVehicleType.of(type)) {
@@ -134,16 +131,7 @@ fun ODMap(
     val dynamic = remember { mutableListOf<Overlay>() }
 
     val mapView = remember {
-        Configuration.getInstance().apply {
-            load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-            userAgentValue = context.packageName
-            osmdroidBasePath = File(context.filesDir, "osmdroid")
-            osmdroidTileCache = File(osmdroidBasePath, "tiles")
-            expirationOverrideDuration = 30L * 24 * 60 * 60 * 1000
-            tileDownloadThreads = 8
-        }
-        MapView(context).apply {
-            setTileSource(MapyCzTileSource())
+        cz.euroklicmapa.ui.map.mapyMapView(context).apply {
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true

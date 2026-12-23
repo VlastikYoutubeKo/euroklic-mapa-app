@@ -44,9 +44,9 @@ fun dataAgeText(lastSyncMillis: Long?, now: Long = System.currentTimeMillis()): 
 fun DataFreshnessBanner(lastSyncMillis: Long?, modifier: Modifier = Modifier) {
     val online by cz.euroklicmapa.util.rememberIsOnline()
     // Offline mode: always say so (even with fresh data) so it's clear the app runs from the
-    // downloaded places and the cached map area.
+    // downloaded places (map tiles are never stored).
     val text = if (!online) {
-        t("Offline režim · místa a mapa ze stažených dat")
+        t("Jste offline · místa jsou ze stažených dat, mapa se nenačte")
     } else {
         dataAgeText(lastSyncMillis) ?: return
     }

@@ -407,14 +407,7 @@
 "Vybrat ze souborů" = "Vybrat ze souborů";
 "Přepnout na režim Odjezdy" = "Přepnout na režim Odjezdy";
 "Zpět na Euroklíč Mapu" = "Zpět na Euroklíč Mapu";
-"Offline režim · místa a mapa ze stažených dat" = "Offline režim · místa a mapa ze stažených dat";
-"Jste offline. Mapu jde stáhnout jen s připojením." = "Jste offline. Mapu jde stáhnout jen s připojením.";
-"Mapa téhle oblasti je stažená pro offline použití." = "Mapa téhle oblasti je stažená pro offline použití.";
-"Vybraná oblast je na stažení moc velká. Přibližte mapu na menší oblast a zkuste to znovu." = "Vybraná oblast je na stažení moc velká. Přibližte mapu na menší oblast a zkuste to znovu.";
-"Stahování mapy se nezdařilo. Zkuste to znovu s lepším připojením." = "Stahování mapy se nezdařilo. Zkuste to znovu s lepším připojením.";
-"Offline mapa funguje s mapou Mapy.com (Více → Mapa)." = "Offline mapa funguje s mapou Mapy.com (Více → Mapa).";
-"Offline mapa" = "Offline mapa";
-"Stáhnout mapu pro offline použití" = "Stáhnout mapu pro offline použití";
+"Jste offline · místa jsou ze stažených dat, mapa se nenačte" = "Jste offline · místa jsou ze stažených dat, mapa se nenačte";
 "Pomoci vylepšit aplikaci anonymním měřením" = "Pomoci vylepšit aplikaci anonymním měřením";
 "Zásady ochrany osobních údajů" = "Zásady ochrany osobních údajů";
 "Podmínky použití" = "Podmínky použití";
@@ -446,7 +439,6 @@
 "Import se nedokončil: oblíbená místa se doplnila, oblíbené zastávky a nastavení ne. Zkuste import znovu, nic se nezdvojí." = "Import se nedokončil: oblíbená místa se doplnila, oblíbené zastávky a nastavení ne. Zkuste import znovu, nic se nezdvojí.";
 "Zatím nic v oblíbených" = "Zatím nic v oblíbených";
 "V detailu místa klepněte na záložku, ať se sem místo uloží." = "V detailu místa klepněte na záložku, ať se sem místo uloží.";
-"Další akce" = "Další akce";
 "Vítejte v Euroklíč Mapě" = "Vítejte v Euroklíč Mapě";
 "Najděte vhodnou toaletu" = "Najděte vhodnou toaletu";
 "Euroklíč je univerzální klíč k vybraným bezbariérovým toaletám. Appka vám pomůže najít místa a informace o přístupu." = "Euroklíč je univerzální klíč k vybraným bezbariérovým toaletám. Appka vám pomůže najít místa a informace o přístupu.";
@@ -646,4 +638,3 @@
 "Moderátoři u fotek, komentářů a hlášení vidí vaše jméno, proto se nejdřív přihlaste." = "Moderátoři u fotek, komentářů a hlášení vidí vaše jméno, proto se nejdřív přihlaste.";
 "Server teď odpovídá pomalu. Za chvíli to zkusíme znovu." = "Server teď odpovídá pomalu. Za chvíli to zkusíme znovu.";
 "Jízdní řády" = "Jízdní řády";
-"Offline mapa funguje s mapou Mapy.com (Nastavení → Mapa)." = "Offline mapa funguje s mapou Mapy.com (Nastavení → Mapa).";

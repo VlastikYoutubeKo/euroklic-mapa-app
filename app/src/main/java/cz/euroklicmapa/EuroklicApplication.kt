@@ -154,6 +154,8 @@ class EuroklicApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         cz.euroklicmapa.data.analytics.Analytics.init(this)
+        // Older versions stored Mapy.com tiles, which the terms forbid. A no-op once they are gone.
+        kotlin.concurrent.thread(name = "delete-tiles") { cz.euroklicmapa.ui.map.deleteStoredTiles(this) }
 
         val database = Room.databaseBuilder(
             this,
