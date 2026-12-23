@@ -7,6 +7,10 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 1.7.6 — 2026-12-23
+- Mapové podklady Mapy.com se už do telefonu neukládají, zakazují to jejich podmínky. Bez připojení proto uvidíte místa a jejich detaily, ale ne podklad mapy. Stažení mapy oblasti předem jsme odebrali a dříve uložené podklady aplikace po aktualizaci smaže.
+- Mapa toalet: „Přidat místo“ má vlastní tlačítko.
+
 ## 1.7.5 — 2026-12-22
 - Odjezdy: číslo vlaku je zase vidět u všech dopravců. Po změně na serveru chybělo zhruba u třetiny vlaků, hlavně v Jihočeském, Moravskoslezském, Zlínském a Královéhradeckém kraji.
 - Mapy ukazují logo Mapy.com a odkaz na autory mapových podkladů, jak to vyžadují podmínky Mapy.com.

@@ -1,7 +1,6 @@
 package cz.euroklicmapa.ui.map
 
 import cz.euroklicmapa.util.t
-import android.content.Context
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +23,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cz.euroklicmapa.ui.theme.EuroklicTheme
-import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -49,12 +47,7 @@ fun LocationPickerMap(
     val onCenterChangeState = rememberUpdatedState(onCenterChange)
 
     val mapView = remember {
-        Configuration.getInstance().apply {
-            load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-            userAgentValue = context.packageName
-        }
-        MapView(context).apply {
-            setTileSource(MapyCzTileSource())
+        mapyMapView(context).apply {
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true

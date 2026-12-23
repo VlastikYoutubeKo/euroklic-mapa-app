@@ -387,10 +387,8 @@ add Hilt.
   First camera move: `recenterTarget` (FAB / search) wins; otherwise centre on the first
   location fix; otherwise stay at the CZ/SK default set in the factory — **never auto-fit to
   the dataset** (it spans well beyond CZ/SK). The `Configuration.getInstance()` block before
-  the `MapView` loads prefs, sets the UA, **and pins the tile cache**: `osmdroidBasePath =
-  filesDir/osmdroid` (survives OS cache eviction), `expirationOverrideDuration = 30 days`
-  (Mapy.com sends a short `Cache-Control`, so without this osmdroid re-downloads tiles every
-  session), `tileDownloadThreads = 8`, 300/250 MB cache cap/trim.
+  the `MapView` moved to `map/MapyMapView.kt`: **`mapyMapView(context)` is the only way to create a map. Mapy.com tiles must never be
+  written to disk or prefetched** (terms 4.6.2, owner's decision 2026-12-23); iOS does the same with `MapyTileOverlay`.
 - `map/MapyCzTileSource` — custom `OnlineTileSourceBase`; the Mapy.com apikey is
   **injected at build time** — `MAPY_APIKEY=` in `local.properties` (gitignored) or the
   `MAPY_APIKEY` env var → `BuildConfig.MAPY_APIKEY`. Missing key = logged warning + no tile
@@ -465,8 +463,7 @@ Done since (map-screen redesign — `scratchpad/map-screen.html` artifact):
   map → deselect. Category `FilterChip` pill floats under the search bar.
 - Selected marker highlight + camera offset in `EuroklicMap`; `MapEventsOverlay` for
   tap-to-deselect (see the `map/EuroklicMap` bullet).
-- osmdroid **tile-cache fix**: `filesDir` base path + 30-day `expirationOverrideDuration` +
-  8 download threads — stops the slow re-download of Mapy.com tiles every session.
+- (Removed 2026-12-23: the on-disk tile cache and the offline map download, see `map/MapyMapView.kt`.)
 - **Marker clustering** (`renderMarkers` in `EuroklicMap`, see the bullet above) — the old
   flat-dot map was an unreadable/unhittable blob at country zoom; now count bubbles below
   z12.5, bigger dots + a transparent hit layer above it. Verified live on the Pixel 10 AVD

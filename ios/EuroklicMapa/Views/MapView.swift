@@ -11,8 +11,6 @@ struct MapView: UIViewRepresentable {
     var provider: MapProvider = .mapy
     /// Set by the address search: the map flies there once per distinct target.
     var recenterTarget: CLLocationCoordinate2D?
-    /// Receives the visible area (for "Stáhnout mapu"); optional.
-    var viewport: MapViewport?
     /// Pěší trasa k vybranému místu (kreslí se přes dlaždice, pod značkami).
     var route: MKPolyline?
     var onSelect: (PlaceItem?) -> Void
@@ -139,10 +137,6 @@ struct MapView: UIViewRepresentable {
         var lastRoute: MKPolyline?
 
         init(parent: MapView) { self.parent = parent }
-
-        func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
-            parent.viewport?.rect = mapView.visibleMapRect
-        }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tiles = overlay as? MKTileOverlay {

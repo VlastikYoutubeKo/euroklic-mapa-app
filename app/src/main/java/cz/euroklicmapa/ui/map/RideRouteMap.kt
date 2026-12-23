@@ -24,7 +24,6 @@ import cz.euroklicmapa.odjezdy.Journey
 import cz.euroklicmapa.odjezdy.JourneyLeg
 import cz.euroklicmapa.odjezdy.JourneyPoint
 import cz.euroklicmapa.ui.theme.EuroklicTheme
-import org.osmdroid.config.Configuration
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
@@ -80,9 +79,7 @@ fun RideRouteMap(
     val haloColor = extended.userHalo.toArgb()
     val ringColor = extended.userRing.toArgb()
     val mapView = remember {
-        Configuration.getInstance().load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-        MapView(context).apply {
-            setTileSource(MapyCzTileSource())
+        mapyMapView(context).apply {
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isHorizontalMapRepetitionEnabled = false
             isVerticalMapRepetitionEnabled = false

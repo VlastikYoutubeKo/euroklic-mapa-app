@@ -16,8 +16,7 @@ internal val ENGLISH_EXTRA: Map<String, String> = mapOf(
     "Vybrat z galerie" to "Choose from gallery",
     "Vybrat ze souborů" to "Choose from files",
     "Přepnout na režim Odjezdy" to "Switch to Departures mode",
-    "Offline režim · místa a mapa ze stažených dat" to "Offline mode · places and map from downloaded data",
-    "Jste offline. Mapu jde stáhnout jen s připojením." to "You're offline. The map can only be downloaded while connected.",
+    "Jste offline · místa jsou ze stažených dat, mapa se nenačte" to "You're offline · places are from downloaded data, the map won't load",
     // Odjezdy mode
     "Režim Odjezdy" to "Public transport mode",
     "Živá mapa vozidel a odjezdy" to "Live vehicle map and departures",

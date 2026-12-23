@@ -1,7 +1,6 @@
 package cz.euroklicmapa.ui.map
 
 import android.annotation.SuppressLint
-import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,7 +12,6 @@ import androidx.compose.ui.graphics.toArgb
 import cz.euroklicmapa.ui.theme.EuroklicTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
@@ -26,12 +24,7 @@ fun MiniMap(lat: Double, lon: Double, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val extended = EuroklicTheme.extended
     val mapView = remember {
-        Configuration.getInstance().load(
-            context,
-            context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE),
-        )
-        MapView(context).apply {
-            setTileSource(MapyCzTileSource())
+        mapyMapView(context).apply {
             setMultiTouchControls(false)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isHorizontalMapRepetitionEnabled = false

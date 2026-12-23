@@ -24,7 +24,6 @@ import cz.euroklicmapa.ui.theme.EuroklicTheme
 import cz.euroklicmapa.ui.theme.isOfficialSource
 import cz.euroklicmapa.ui.theme.sourceColor
 import org.osmdroid.api.IGeoPoint
-import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
@@ -38,7 +37,6 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.simplefastpoint.SimpleFastPointOverlay
 import org.osmdroid.views.overlay.simplefastpoint.SimpleFastPointOverlayOptions
 import org.osmdroid.views.overlay.simplefastpoint.SimplePointTheme
-import java.io.File
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -93,6 +91,9 @@ private class RenderState {
     var userRingArgb: Int = 0
     var onMarkerClick: (MapMarker) -> Unit = {}
 
+    /** Set when the map leaves the screen: the delayed pan/zoom callback may still fire after that and crash. */
+    var disposed = false
+
     /** Fired (debounced by the DelayedMapListener) after every pan/zoom so the caller can persist it. */
     var onCameraIdle: (lat: Double, lon: Double, zoom: Double) -> Unit = { _, _, _ -> }
 }
@@ -109,7 +110,7 @@ fun EuroklicMap(
     onMarkerClick: (MapMarker) -> Unit = {},
     onMapClick: () -> Unit = {},
     onCameraIdle: (latitude: Double, longitude: Double, zoom: Double) -> Unit = { _, _, _ -> },
-    /** Fired once with the live [MapView] so the caller can trigger [startOfflineDownload]. */
+    /** Fired once with the live [MapView] for the caller. */
     onMapReady: (MapView) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -121,24 +122,7 @@ fun EuroklicMap(
     val onMapReadyState = rememberUpdatedState(onMapReady)
 
     val mapView = remember {
-        // Full osmdroid init — without a loaded Configuration + writable cache, tiles silently
-        // fail to download on a fresh emulator image.
-        Configuration.getInstance().apply {
-            load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-            userAgentValue = context.packageName
-            // Keep the tile cache in filesDir (cacheDir gets wiped by the OS on low storage) and
-            // stop osmdroid from re-downloading tiles just because Mapy.com sends a short
-            // Cache-Control — treat a downloaded tile as fresh for 30 days.
-            osmdroidBasePath = File(context.filesDir, "osmdroid")
-            osmdroidTileCache = File(osmdroidBasePath, "tiles")
-            expirationOverrideDuration = 30L * 24 * 60 * 60 * 1000
-            tileDownloadThreads = 8
-            tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
-            tileFileSystemCacheTrimBytes = 250L * 1024 * 1024
-        }
-
-        MapView(context).apply {
-            setTileSource(MapyCzTileSource())
+        mapyMapView(context).apply {
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true
@@ -163,10 +147,12 @@ fun EuroklicMap(
                 DelayedMapListener(
                     object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean {
+                            if (render.disposed) return false
                             renderMarkers(this@apply, render); emitCamera(this@apply, render); return false
                         }
 
                         override fun onZoom(event: ZoomEvent?): Boolean {
+                            if (render.disposed) return false
                             renderMarkers(this@apply, render); emitCamera(this@apply, render); return false
                         }
                     },
@@ -198,8 +184,15 @@ fun EuroklicMap(
 
             when {
                 recenterTarget != null -> {
-                    mv.controller.animateTo(recenterTarget)
-                    mv.controller.setZoom(16.0)
+                    // Fly only to a place already in view: a flight across the country at street zoom
+                    // downloads every tile on the way, and none of them is stored.
+                    if (mv.zoomLevelDouble >= 12.0 && mv.boundingBox.contains(recenterTarget)) {
+                        mv.controller.animateTo(recenterTarget)
+                        mv.controller.setZoom(16.0)
+                    } else {
+                        mv.controller.setZoom(16.0)
+                        mv.controller.setCenter(recenterTarget)
+                    }
                     camera.framed = true
                     onRecenterHandled()
                 }
@@ -215,8 +208,8 @@ fun EuroklicMap(
                 // default set in the factory (never auto-fit to the whole dataset).
                 !camera.framed && userLocation != null -> {
                     camera.framed = true
-                    mv.controller.animateTo(userLocation)
                     mv.controller.setZoom(13.0)
+                    mv.controller.setCenter(userLocation)
                 }
             }
 
@@ -255,7 +248,7 @@ fun EuroklicMap(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onDetach()
+            render.disposed = true; mapView.onDetach()
         }
     }
 }
