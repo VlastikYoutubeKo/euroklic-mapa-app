@@ -35,14 +35,21 @@ class ListViewModel(
     val dataSync: StateFlow<Long?> = repository.observeLocationsSync()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val hasLocation: StateFlow<Boolean> = locationRepository.lastKnown
+    /** The address searched on the map, if any: this list is then sorted from it, the same as the map's sheet. */
+    val searchOrigin = locationRepository.searchOrigin.asStateFlow()
+
+    private val origin = combine(locationRepository.lastKnown, locationRepository.searchOrigin) { user, searched ->
+        searched?.point ?: user
+    }
+
+    val hasLocation: StateFlow<Boolean> = origin
         .map { it != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val items: StateFlow<List<PlaceListItem>> = combine(
         repository.getLocations(),
         repository.getPickupPoints(),
-        locationRepository.lastKnown,
+        origin,
         _category,
         _filters,
     ) { locations, pickupPoints, userLocation, category, filters ->

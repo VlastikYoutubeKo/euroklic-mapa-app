@@ -6,7 +6,14 @@ struct PlacesListView: View {
     @EnvironmentObject private var places: PlacesStore
     @EnvironmentObject private var location: LocationService
 
+    /// An address searched on the map: the list is then sorted from it, the same as the map's panel.
+    var origin: GeoResult?
+
     @State private var category: PlacesStore.Category = .all
+
+    private var measureFrom: CLLocation? {
+        origin.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) } ?? location.lastLocation
+    }
 
     var body: some View {
         NavigationStack {
@@ -18,10 +25,13 @@ struct PlacesListView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                if let origin {
+                    Section { Text(L("V okolí adresy: \(origin.shortName)")).font(.headline) }
+                }
                 Section {
-                    ForEach(places.flattened(category: category, userLocation: location.lastLocation)) { place in
+                    ForEach(places.flattened(category: category, userLocation: measureFrom)) { place in
                         NavigationLink(value: place) {
-                            PlaceRow(place: place, userLocation: location.lastLocation)
+                            PlaceRow(place: place, userLocation: measureFrom, fromAddress: origin != nil)
                         }
                     }
                 } header: {
@@ -46,8 +56,8 @@ struct PlacesListView: View {
                 DetailView(place: place)
             }
             .task {
-                if places.wc.isEmpty {
-                    location.requestAndRefresh()
+                if places.needsRefresh {
+                    location.refreshIfAuthorized()
                     await places.refreshAll(near: location.nearParameter)
                 }
             }
@@ -58,14 +68,15 @@ struct PlacesListView: View {
     }
 
     private var placesHeader: String {
-        let count = places.flattened(category: category, userLocation: location.lastLocation).count
-        return placesCount(count) + (location.lastLocation != nil ? L(", nejbližší první") : "")
+        let count = places.flattened(category: category, userLocation: measureFrom).count
+        return placesCount(count) + (measureFrom != nil ? L(", nejbližší první") : "")
     }
 }
 
 struct PlaceRow: View {
     let place: PlaceItem
     let userLocation: CLLocation?
+    var fromAddress = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -92,9 +103,12 @@ struct PlaceRow: View {
 
             if let userLocation {
                 let d = userLocation.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude))
-                Text(formatDistance(d))
-                    .font(.callout.bold())
-                    .foregroundStyle(Theme.tint)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(formatDistance(d))
+                        .font(.callout.bold())
+                        .foregroundStyle(Theme.tint)
+                    if fromAddress { Text("od adresy").font(.caption).foregroundStyle(.secondary) }
+                }
             }
         }
         // 44pt minimum touch targets, WCAG.

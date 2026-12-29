@@ -75,6 +75,7 @@ fun ListScreen(
     val items by viewModel.items.collectAsStateWithLifecycle()
     val dataSync by viewModel.dataSync.collectAsStateWithLifecycle()
     val hasLocation by viewModel.hasLocation.collectAsStateWithLifecycle()
+    val searchOrigin by viewModel.searchOrigin.collectAsStateWithLifecycle()
     val category by viewModel.category.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     var showFilterDialog by remember { mutableStateOf(false) }
@@ -95,7 +96,7 @@ fun ListScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = t("Nejbližší místa"),
+                text = searchOrigin?.let { t("V okolí adresy: %s", it.label) } ?: t("Nejbližší místa"),
                 style = MaterialTheme.typography.displaySmall,
                 color = EuroklicTheme.extended.textStrong,
             )
@@ -203,6 +204,7 @@ fun ListScreen(
                         country = item.country,
                         likes = item.likes ?: 0,
                         dislikes = item.dislikes ?: 0,
+                        distanceNote = if (searchOrigin != null) t("od adresy") else null,
                         onClick = { onItemClick(item.id.toString(), item.navType) },
                     )
                 }

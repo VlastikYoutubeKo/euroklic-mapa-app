@@ -19,6 +19,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 
+/** An address the user searched for: lists sort by the distance from it, the detail still counts from the user. */
+data class SearchOrigin(val label: String, val point: GeoPoint)
+
+/** "Masarykova třída, Teplice, okres Teplice, …" → the first two parts, enough to recognise the place. */
+fun shortAddress(displayName: String): String =
+    displayName.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(2).joinToString(", ")
+
 /**
  * Single source of truth for the user's location, shared by every screen so the map, list and
  * detail agree on distances. The app must work without the permission — callers just get `null`
@@ -31,6 +38,9 @@ class LocationRepository(private val appContext: Context) {
 
     private val _lastKnown = MutableStateFlow<GeoPoint?>(null)
     val lastKnown: StateFlow<GeoPoint?> = _lastKnown.asStateFlow()
+
+    /** The searched address the map and the list measure from instead of the user; `null` = from the user. */
+    val searchOrigin = MutableStateFlow<SearchOrigin?>(null)
 
     fun hasPermission(): Boolean = hasFine() || hasCoarse()
 

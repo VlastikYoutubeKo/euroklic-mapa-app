@@ -30,6 +30,12 @@ enum Theme {
     /// "Reported not working" accent.
     static let accent = Color(hex: 0xF59E0B)
     static let success = Color(hex: 0x16A34A)
+    /// Green for small TEXT ("Ověřeno"): the green above has only 3.3 : 1 on white, this one 5 : 1.
+    static let successText = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x4A / 255, green: 0xDE / 255, blue: 0x80 / 255, alpha: 1)
+            : UIColor(red: 0x15 / 255, green: 0x80 / 255, blue: 0x3D / 255, alpha: 1)
+    })
 }
 
 extension Color {

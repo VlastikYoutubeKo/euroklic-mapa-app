@@ -5,8 +5,28 @@ import SwiftUI
 struct ModulesOnboardingView: View {
     @AppStorage(AppModules.storageKey) private var modules: AppModules = .both
     @AppStorage(AppModules.onboardingKey) private var done = false
+    /// Stored only at the very end, so the map does not start (and ask for location) behind the tour.
+    @State private var chosen: AppModules?
+    @State private var touring = false
 
     var body: some View {
+        if let chosen {
+            if touring {
+                AppTourView(modules: chosen) { finish(chosen) }
+            } else {
+                TourQuestionView(onYes: { touring = true }, onNo: { finish(chosen) })
+            }
+        } else {
+            question
+        }
+    }
+
+    private func finish(_ value: AppModules) {
+        modules = value
+        done = true
+    }
+
+    private var question: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Co hledáte?")
@@ -31,8 +51,7 @@ struct ModulesOnboardingView: View {
 
     private func choice(_ value: AppModules, _ symbol: String, _ title: String, _ subtitle: String) -> some View {
         Button {
-            modules = value
-            done = true
+            chosen = value
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: symbol).font(.title2).frame(width: 32).accessibilityHidden(true)

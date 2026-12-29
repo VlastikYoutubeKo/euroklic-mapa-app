@@ -168,7 +168,7 @@ extension VoteBadge {
     var color: Color {
         switch self {
         case .reported: return Theme.warningText
-        case .verified: return Theme.success
+        case .verified: return Theme.successText
         case .cdNoVotes, .none: return .secondary
         }
     }

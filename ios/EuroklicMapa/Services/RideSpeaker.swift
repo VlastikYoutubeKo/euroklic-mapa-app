@@ -25,8 +25,8 @@ final class RideSpeaker: NSObject, AVSpeechSynthesizerDelegate {
 
     /// `false`, když je hlas vypnutý (ať se pak ozve aspoň zvuk oznámení).
     @discardableResult
-    func speak(_ text: String) -> Bool {
-        guard Self.isEnabled else { return false }
+    func speak(_ text: String, evenIfDisabled: Bool = false) -> Bool {
+        guard Self.isEnabled || evenIfDisabled else { return false }
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])

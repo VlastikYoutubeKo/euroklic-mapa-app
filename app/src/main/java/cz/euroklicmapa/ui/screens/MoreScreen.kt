@@ -99,6 +99,7 @@ fun MoreScreen(
     val context = LocalContext.current
     val app = context.applicationContext as EuroklicApplication
     val scope = rememberCoroutineScope()
+    var showTour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val themeMode by app.themeRepository.mode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     val designVariant by app.themeRepository.variant.collectAsStateWithLifecycle(initialValue = DesignVariant.SOUCASNY)
 
@@ -297,6 +298,7 @@ fun MoreScreen(
             }
 
             SectionLabel(t("Odkazy"))
+            LinkRow(t("Jak aplikace funguje"), t("Krátká ukázka krok za krokem")) { showTour = true }
             LinkRow(t("Články a návody"), t("Jak získat Euroklíč · Kde platí Euroklíč")) { onOpenArticles() }
             LinkRow("euroklic.odjezdy.online", t("Web, zdroje dat, nahlášení problému")) { openUrl(context, URL_SITE) }
             LinkRow(t("O projektu"), t("Nezávislý projekt, FAQ, podpora · verze %s", version)) { onOpenAbout() }
@@ -306,6 +308,15 @@ fun MoreScreen(
 
             Spacer(Modifier.padding(bottom = 24.dp))
         }
+    }
+
+    if (showTour) {
+        val tourModules by remember { cz.euroklicmapa.data.prefs.ModulesPrefs(context).modules }
+            .collectAsStateWithLifecycle(initialValue = cz.euroklicmapa.data.prefs.AppModules.BOTH)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showTour = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) { AppTourScreen(tourModules, onDone = { showTour = false }) }
     }
 
     if (showChangelog) {

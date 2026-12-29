@@ -52,7 +52,7 @@ struct ODMoreTab: View {
             .background(c.bg)
             .navigationTitle("Více")
             .sheet(isPresented: $showIntro) {
-                OnboardingView(isRevisit: true) { showIntro = false }
+                AppTourView(modules: .transport) { showIntro = false }
             }
         }
     }

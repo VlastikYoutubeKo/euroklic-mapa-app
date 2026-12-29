@@ -4,18 +4,25 @@ import cz.euroklicmapa.util.t
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.euroklicmapa.data.location.LocationRepository
+import cz.euroklicmapa.data.location.SearchOrigin
+import cz.euroklicmapa.data.location.shortAddress
 import cz.euroklicmapa.data.remote.GeocodingRepository
 import cz.euroklicmapa.data.repository.EuroklicRepository
 import cz.euroklicmapa.ui.map.MapMarker
 import cz.euroklicmapa.util.isAccessAid
 import cz.euroklicmapa.util.placeStatus
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.osmdroid.util.GeoPoint
 
 class MapViewModel(
@@ -28,7 +35,23 @@ class MapViewModel(
     private val _category = MutableStateFlow(PlaceCategory.ALL)
     val category: StateFlow<PlaceCategory> = _category.asStateFlow()
 
-    fun setCategory(c: PlaceCategory) { _category.value = c }
+    fun setCategory(c: PlaceCategory) {
+        // A search for the nearest place still waiting for the download belongs to the old filter.
+        if (c != _category.value) cancelNearest()
+        _category.value = c
+    }
+
+    private var nearestJob: Job? = null
+
+    /** Grows with every newer wish of the user, so a late GPS answer to an older one is ignored. */
+    private var nearestRequest = 0
+
+    private fun cancelNearest() {
+        nearestRequest++
+        nearestJob?.cancel()
+    }
+
+    private var searchJob: Job? = null
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -85,14 +108,18 @@ class MapViewModel(
         wc + pp
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** The persistent bottom sheet's list — nearest first when a location is known. */
+    /** Set after an address search: the list is then sorted from that address. */
+    val searchOrigin: StateFlow<SearchOrigin?> = locationRepository.searchOrigin.asStateFlow()
+
+    /** The persistent bottom sheet's list — nearest first (from the searched address, else from the user). */
     val nearbyPlaces: StateFlow<List<PlaceListItem>> = combine(
         repository.getLocations(),
         repository.getPickupPoints(),
         locationRepository.lastKnown,
         _category,
-    ) { locations, pickupPoints, userLocation, category ->
-        flattenPlaces(locations, pickupPoints, userLocation, category)
+        locationRepository.searchOrigin,
+    ) { locations, pickupPoints, userLocation, category, origin ->
+        flattenPlaces(locations, pickupPoints, origin?.point ?: userLocation, category)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun onSearchQueryChange(q: String) {
@@ -100,41 +127,75 @@ class MapViewModel(
         _searchError.value = null
     }
 
+    /** "Zpět k mé poloze" and clearing the search field: measure from the user again. */
+    fun clearSearch() {
+        // An answer still on its way must not bring the cleared address back.
+        searchJob?.cancel()
+        cancelNearest()
+        _isSearching.value = false
+        onSearchQueryChange("")
+        if (locationRepository.searchOrigin.value == null) return
+        locationRepository.searchOrigin.value = null
+        locationRepository.lastKnown.value?.let { _recenterTarget.value = it }
+    }
+
     fun submitSearch() {
         val q = _searchQuery.value.trim()
         if (q.isEmpty() || _isSearching.value) return
-        viewModelScope.launch {
+        cancelNearest()
+        searchJob = viewModelScope.launch {
             _isSearching.value = true
             _searchError.value = null
-            val hit = geocoding.search(q)
+            val result = geocoding.search(q)
             _isSearching.value = false
             cz.euroklicmapa.data.analytics.Analytics.track(cz.euroklicmapa.data.analytics.AnalyticsEvent.SEARCH)
-            if (hit != null) _recenterTarget.value = hit.point
-            else _searchError.value = t("Adresu se nepodařilo najít")
+            val hit = result.getOrNull()
+            when {
+                hit != null -> {
+                    locationRepository.searchOrigin.value = SearchOrigin(shortAddress(hit.label), hit.point)
+                    _recenterTarget.value = hit.point
+                }
+                result.isFailure -> _searchError.value = t("Nepodařilo se připojit. Zkuste to znovu.")
+                else -> _searchError.value = t("Adresu jsme nenašli. Zkuste přidat město.")
+            }
         }
     }
 
     /** Called once the location permission is granted, or from the FAB. */
     fun locateUser() {
-        locationRepository.refresh { point -> if (point != null) _recenterTarget.value = point }
+        // A searched address keeps the camera: coming back from a detail must not jump home.
+        locationRepository.refresh { point ->
+            if (point != null && locationRepository.searchOrigin.value == null) _recenterTarget.value = point
+        }
     }
 
     /**
      * The "Nejbližší WC" quick action: refresh the location fix, then recentre on and select
-     * the nearest marker within the active category filter. Emits exactly one [NearestResult].
+     * the nearest toilet (or pickup point / platform when that filter is on, see [nearestMarker]).
+     * Always from the user, so it leaves the searched address. Emits exactly one [NearestResult].
      */
     fun findNearest() {
+        cancelNearest()
+        val request = nearestRequest
+        val category = _category.value
         locationRepository.refresh { point ->
+            if (request != nearestRequest) return@refresh
             if (point == null) {
                 _nearestResult.value = NearestResult.NoLocation
                 return@refresh
             }
-            val nearest = markers.value.filter { !it.isAid || _category.value == PlaceCategory.RAMP }.minByOrNull { it.position.distanceToAsDouble(point) }
-            if (nearest == null) {
-                _nearestResult.value = NearestResult.NoPlaces
-            } else {
-                _recenterTarget.value = nearest.position
-                _nearestResult.value = NearestResult.Found(nearest)
+            searchJob?.cancel()
+            _isSearching.value = false
+            onSearchQueryChange("")
+            locationRepository.searchOrigin.value = null
+            nearestJob = viewModelScope.launch {
+                val nearest = awaitNearest(markers, repository.refreshing, point, category)
+                if (nearest == null) {
+                    _nearestResult.value = NearestResult.NoPlaces
+                } else {
+                    _recenterTarget.value = nearest.position
+                    _nearestResult.value = NearestResult.Found(nearest)
+                }
             }
         }
     }
@@ -154,6 +215,36 @@ class MapViewModel(
             repository.refreshPickupPoints()
         }
     }
+}
+
+/** "Nejbližší WC" never offers a key pickup point or a platform unless the user filtered for exactly that. */
+fun nearestMarker(markers: List<MapMarker>, from: GeoPoint, category: PlaceCategory): MapMarker? = markers.filter {
+    when (category) {
+        PlaceCategory.PICKUP -> it.isPickup
+        PlaceCategory.RAMP -> it.isAid
+        PlaceCategory.ALL, PlaceCategory.TOILET -> !it.isPickup && !it.isAid
+    }
+}.minByOrNull { it.position.distanceToAsDouble(from) }
+
+/**
+ * Waits for the first suitable place while the first download is running. Toilets and pickup points
+ * arrive separately, so "some marker is there" is not enough. Ends early once the download is over.
+ */
+suspend fun awaitNearest(
+    markers: Flow<List<MapMarker>>,
+    refreshing: Flow<Boolean>,
+    from: GeoPoint,
+    category: PlaceCategory,
+): MapMarker? {
+    val candidates = markers.map { nearestMarker(it, from, category) }
+    val found = withTimeoutOrNull(20_000) {
+        combine(candidates, refreshing) { nearest, loading -> nearest to loading }
+            .first { (nearest, loading) -> nearest != null || !loading }.first
+    }
+    // The download just ended: the rows need a moment to get from the database here. [refreshing]
+    // follows the toilets only, so the pickup points get longer.
+    val grace = if (category == PlaceCategory.PICKUP) 6_000L else 1_500L
+    return found ?: withTimeoutOrNull(grace) { candidates.first { it != null } }
 }
 
 /** Outcome of the "Nejbližší WC" quick action. */

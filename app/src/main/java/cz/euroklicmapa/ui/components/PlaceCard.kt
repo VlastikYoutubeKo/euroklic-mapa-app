@@ -53,6 +53,8 @@ fun PlaceCard(
     country: String? = null,
     likes: Int = 0,
     dislikes: Int = 0,
+    /** Shown instead of the walking time when the distance is not from the user ("od adresy"). */
+    distanceNote: String? = null,
 ) {
     val sourceText = if (isPickup) t("Výdejní místo klíče") else sourceLabel(source)
     val secondary = subtitle?.takeIf { it.isNotBlank() } ?: sourceText
@@ -62,7 +64,8 @@ fun PlaceCard(
     val a11y = buildString {
         append(title)
         distance?.let { append(", $it") }
-        walk?.let { append(t(", %s pěšky", it)) }
+        if (distanceNote != null) append(" $distanceNote")
+        walk?.takeIf { distanceNote == null }?.let { append(t(", %s pěšky", it)) }
         append(", $sourceText")
         if (showStatus) append(", ${vb.label(likes, dislikes)}")
         if (foreign) append(", ${countryName(country)}")
@@ -145,9 +148,10 @@ fun PlaceCard(
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                     )
-                    if (walk != null) {
+                    val underDistance = distanceNote ?: walk
+                    if (underDistance != null) {
                         Text(
-                            text = walk,
+                            text = underDistance,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

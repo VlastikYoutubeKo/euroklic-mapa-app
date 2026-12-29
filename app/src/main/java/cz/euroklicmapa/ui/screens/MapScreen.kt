@@ -65,7 +65,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,7 +73,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,7 +109,6 @@ import cz.euroklicmapa.util.formatWalkingTime
 import cz.euroklicmapa.util.launchNavigation
 import cz.euroklicmapa.util.openUrl
 import cz.euroklicmapa.util.placesCount
-import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 
@@ -126,7 +127,6 @@ fun MapScreen(
     val context = LocalContext.current
     val app = context.applicationContext as EuroklicApplication
     val keyboard = LocalSoftwareKeyboardController.current
-    val scope = rememberCoroutineScope()
 
     val authState by app.authRepository.state.collectAsStateWithLifecycle()
     val loggedIn = authState is AuthState.LoggedIn
@@ -141,6 +141,7 @@ fun MapScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
+    val searchOrigin by viewModel.searchOrigin.collectAsStateWithLifecycle()
     val searchError by viewModel.searchError.collectAsStateWithLifecycle()
     val shortcutPending by app.pendingNearestShortcut.collectAsStateWithLifecycle()
     val nearestResult by viewModel.nearestResult.collectAsStateWithLifecycle()
@@ -183,8 +184,16 @@ fun MapScreen(
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
     )
     val hasLocationPermission = locationPermissions.permissions.any { it.status.isGranted }
+    var nearestAfterGrant by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hasLocationPermission) {
-        if (hasLocationPermission) viewModel.locateUser()
+        if (!hasLocationPermission) return@LaunchedEffect
+        // The person asked for the nearest place first and was only then asked for location: finish that.
+        if (nearestAfterGrant) {
+            nearestAfterGrant = false
+            viewModel.findNearest()
+        } else {
+            viewModel.locateUser()
+        }
     }
 
     // "Nejbližší WC" quick action result (from the map FAB or the launcher shortcut).
@@ -194,13 +203,13 @@ fun MapScreen(
         when (val result = nearestResult) {
             is NearestResult.Found -> {
                 selectedMarker = result.marker
-                scope.launch { sheetState.partialExpand() }
                 viewModel.onNearestResultHandled()
             }
             NearestResult.NoLocation -> {
                 Toast.makeText(
                     context,
-                    t("Poloha není známá. Povolte polohu a zkuste to znovu."),
+                    if (hasLocationPermission) t("Polohu se nepodařilo zjistit. Zkuste to znovu, nebo vyhledejte adresu.")
+                    else t("Poloha není známá. Povolte polohu a zkuste to znovu."),
                     Toast.LENGTH_LONG,
                 ).show()
                 viewModel.onNearestResultHandled()
@@ -238,6 +247,7 @@ fun MapScreen(
             confirmButton = {
                 TextButton(shape = EuroklicTheme.shapes.pill, onClick = {
                     showRationale = false
+                    nearestAfterGrant = true
                     locationPermissions.launchMultiplePermissionRequest()
                 }) { Text(t("Povolit polohu")) }
             },
@@ -245,18 +255,38 @@ fun MapScreen(
         )
     }
 
+    // Large system text needs a taller card, but the map must stay visible above it (landscape too).
+    val peekScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val shortScreen = screenHeight < 480
+    val maxPeek = (screenHeight * (if (peekScale > 1f) 0.5f else 0.55f)).dp
+    val peekHeight = when {
+        // A phone on its side: one row of the list, otherwise the sheet covers the search and the buttons.
+        shortScreen -> if (selectedMarker == null) 120.dp else 256.dp
+        else -> minOf((if (selectedMarker != null) 340.dp else 232.dp) * peekScale, maxOf(maxPeek, 232.dp))
+    }
+
+    // Move the sheet only after the new peek height is laid out. Started together with the selection, the
+    // animation ended at the old height and the card stayed cut off right at "Navigovat".
+    LaunchedEffect(selectedMarker?.id, peekHeight) {
+        if (selectedMarker == null && sheetState.currentValue == SheetValue.Expanded) return@LaunchedEffect
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        sheetState.partialExpand()
+    }
+
     BottomSheetScaffold(
         sheetShape = EuroklicTheme.shapes.sheetTop,
         scaffoldState = scaffoldState,
         // The selected-place card is taller than a couple of list rows — give it enough peek
         // that "Navigovat" and "Zobrazit podrobnosti" are both visible without dragging.
-        sheetPeekHeight = if (selectedMarker != null) 340.dp else 232.dp,
+        sheetPeekHeight = peekHeight,
         sheetContainerColor = MaterialTheme.colorScheme.surface,
         sheetContent = {
             val selected = selectedMarker
             if (selected != null) {
                 SelectedPlaceCard(
                     marker = selected,
+                    fromUser = searchOrigin != null,
                     userLocation = userLocation,
                     context = context,
                     onOpenDetail = {
@@ -270,7 +300,10 @@ fun MapScreen(
                 NearbySheetList(
                     places = nearby,
                     hasLocation = userLocation != null,
-                    refreshing = refreshing,
+                    originLabel = searchOrigin?.label,
+                    onBackToMe = viewModel::clearSearch,
+                    // Synced but still empty = the phone is only reading its own database.
+                    refreshing = refreshing || (dataSync != null && category == PlaceCategory.ALL),
                     onAllowLocation = if (hasLocationPermission) null else ({ showRationale = true }),
                     onOpen = { item -> onMarkerClick(item.id.toString(), item.navType) },
                     onRetry = viewModel::retry,
@@ -289,7 +322,6 @@ fun MapScreen(
                 onRecenterHandled = viewModel::onRecenterHandled,
                 onMarkerClick = {
                     selectedMarker = it
-                    scope.launch { sheetState.partialExpand() }
                 },
                 onMapClick = { selectedMarker = null },
                 onCameraIdle = { lat, lon, zoom -> savedCamera = CameraPos(lat, lon, zoom) },
@@ -298,7 +330,8 @@ fun MapScreen(
 
             VariantStatusBar()
 
-            Column(
+            // On a phone on its side the card needs the room; the search comes back once the card is closed.
+            if (!shortScreen || selectedMarker == null) Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
@@ -315,7 +348,7 @@ fun MapScreen(
                             keyboard?.hide()
                             viewModel.submitSearch()
                         },
-                        onClear = { viewModel.onSearchQueryChange("") },
+                        onClear = viewModel::clearSearch,
                         loading = isSearching,
                         modifier = Modifier.weight(1f),
                     )
@@ -329,10 +362,11 @@ fun MapScreen(
 
             // Above the sheet, otherwise the mandatory credit would be hidden under it.
             cz.euroklicmapa.ui.map.MapyAttribution(
-                Modifier.align(Alignment.BottomStart).padding(bottom = innerPadding.calculateBottomPadding()),
+                // The end padding keeps the credit clear of the round buttons when the text is large.
+                Modifier.align(Alignment.BottomStart).padding(bottom = innerPadding.calculateBottomPadding(), end = 80.dp),
             )
 
-            Column(
+            if (!shortScreen || selectedMarker == null) Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp)
@@ -341,7 +375,7 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Same "Přidat místo" action as in the settings, just reachable without leaving the map.
-                SmallFloatingActionButton(
+                if (!shortScreen) SmallFloatingActionButton(
                     modifier = variantFabModifier(),
                     elevation = variantFabElevation(),
                     shape = if (EuroklicTheme.variant == cz.euroklicmapa.data.prefs.DesignVariant.SOUCASNY) EuroklicTheme.shapes.small else EuroklicTheme.shapes.fab,
@@ -366,7 +400,11 @@ fun MapScreen(
                     containerColor = EuroklicTheme.extended.brandButton,
                     contentColor = EuroklicTheme.extended.onBrandButton,
                 ) {
-                    Icon(Icons.Rounded.NearMe, contentDescription = t("Najít nejbližší WC"))
+                    Icon(Icons.Rounded.NearMe, contentDescription = when (category) {
+                        PlaceCategory.PICKUP -> t("Najít nejbližší výdejní místo")
+                        PlaceCategory.RAMP -> t("Najít nejbližší plošinu nebo výtah")
+                        else -> t("Najít nejbližší WC")
+                    })
                 }
             }
         }
@@ -455,7 +493,8 @@ private fun PillNotice(text: String) {
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onErrorContainer,
         )
@@ -467,6 +506,8 @@ private fun PillNotice(text: String) {
 private fun NearbySheetList(
     places: List<PlaceListItem>,
     hasLocation: Boolean,
+    originLabel: String?,
+    onBackToMe: () -> Unit,
     refreshing: Boolean,
     onAllowLocation: (() -> Unit)?,
     onOpen: (PlaceListItem) -> Unit,
@@ -477,8 +518,24 @@ private fun NearbySheetList(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (originLabel != null) {
+            item {
+                Text(
+                    t("V okolí adresy: %s", originLabel),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = EuroklicTheme.extended.textStrong,
+                    modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                )
+                TextButton(
+                    onClick = onBackToMe,
+                    shape = EuroklicTheme.shapes.pill,
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (hasLocation) t("Zpět k mé poloze") else t("Zrušit hledání")) }
+            }
+        }
         // Without a location the list is just alphabetical, so asking for it comes first.
-        if (onAllowLocation != null) {
+        if (onAllowLocation != null && originLabel == null) {
             item {
                 Button(
                     onClick = onAllowLocation,
@@ -493,7 +550,7 @@ private fun NearbySheetList(
         }
         if (places.isNotEmpty()) item {
             Text(
-                text = placesCount(places.size) + if (hasLocation) t(", nejbližší první") else "",
+                text = placesCount(places.size) + if (hasLocation || originLabel != null) t(", nejbližší první") else "",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
@@ -511,6 +568,7 @@ private fun NearbySheetList(
                 country = item.country,
                 likes = item.likes ?: 0,
                 dislikes = item.dislikes ?: 0,
+                distanceNote = if (originLabel != null) t("od adresy") else null,
                 onClick = { onOpen(item) },
             )
         }
@@ -547,6 +605,8 @@ private fun NearbySheetList(
 @Composable
 private fun SelectedPlaceCard(
     marker: MapMarker,
+    /** Say "od vás" while the list below measures from a searched address. */
+    fromUser: Boolean,
     userLocation: GeoPoint?,
     context: Context,
     onOpenDetail: () -> Unit,
@@ -586,7 +646,8 @@ private fun SelectedPlaceCard(
         }
         if (meters != null) {
             Text(
-                t("%s · %s pěšky (vzdušnou čarou)", formatDistance(meters), formatWalkingTime(meters)),
+                if (fromUser) t("Od vás %s · %s pěšky (vzdušnou čarou)", formatDistance(meters), formatWalkingTime(meters))
+                else t("%s · %s pěšky (vzdušnou čarou)", formatDistance(meters), formatWalkingTime(meters)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -599,7 +660,7 @@ private fun SelectedPlaceCard(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = EuroklicTheme.extended.brandButton,
                 contentColor = EuroklicTheme.extended.onBrandButton,
@@ -649,7 +710,7 @@ private fun VerifyNudge(onVerify: () -> Unit) {
                 contentColor = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .semantics { contentDescription = t("Otevřít detail a ověřit funkčnost WC") },
             ) {
                 Box(contentAlignment = Alignment.Center) {

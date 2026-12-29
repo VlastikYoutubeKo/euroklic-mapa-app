@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -17,6 +18,13 @@ interface EuroklicDao {
     @Query("DELETE FROM locations")
     suspend fun clearLocations()
 
+    /** In one transaction, so nobody watching the table sees it empty in between. */
+    @Transaction
+    suspend fun replaceLocations(locations: List<WcLocationEntity>) {
+        clearLocations()
+        insertLocations(locations)
+    }
+
     @Query("SELECT * FROM pickup_points")
     fun getPickupPoints(): Flow<List<PickupPointEntity>>
 
@@ -25,6 +33,12 @@ interface EuroklicDao {
 
     @Query("DELETE FROM pickup_points")
     suspend fun clearPickupPoints()
+
+    @Transaction
+    suspend fun replacePickupPoints(points: List<PickupPointEntity>) {
+        clearPickupPoints()
+        insertPickupPoints(points)
+    }
 
     @Query("SELECT * FROM locations WHERE id = :id")
     suspend fun getLocationById(id: Int): WcLocationEntity?

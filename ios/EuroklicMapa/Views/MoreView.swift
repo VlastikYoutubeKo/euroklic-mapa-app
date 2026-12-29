@@ -130,7 +130,7 @@ struct MoreView: View {
                     .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showIntro) {
-                OnboardingView(isRevisit: true) { showIntro = false }
+                AppTourView(modules: modules) { showIntro = false }
             }
         }
     }

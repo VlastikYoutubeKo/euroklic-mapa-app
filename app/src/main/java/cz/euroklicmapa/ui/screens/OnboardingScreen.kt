@@ -1,5 +1,6 @@
 package cz.euroklicmapa.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +42,18 @@ import cz.euroklicmapa.util.t
  */
 @Composable
 fun OnboardingScreen(onChoose: (AppModules) -> Unit, onSkip: () -> Unit) {
+    // The choice is stored only at the very end, so the map does not start (and ask for location) behind the tour.
+    var chosen by rememberSaveable { mutableStateOf<AppModules?>(null) }
+    var touring by rememberSaveable { mutableStateOf(false) }
+    chosen?.let { modules ->
+        if (touring) {
+            AppTourScreen(modules, onDone = { onChoose(modules) })
+        } else {
+            BackHandler { chosen = null }
+            TourQuestionScreen(onYes = { touring = true }, onNo = { onChoose(modules) })
+        }
+        return
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -52,9 +69,9 @@ fun OnboardingScreen(onChoose: (AppModules) -> Unit, onSkip: () -> Unit) {
                 t("Vyberte, co chcete v aplikaci mít. Kdykoli to změníte v Nastavení."),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Choice(Icons.Rounded.Wc, t("Jen toalety"), t("Bezbariérové WC s Euroklíčem")) { onChoose(AppModules.TOILETS) }
-            Choice(Icons.Rounded.DirectionsBus, t("Jen dopravu"), t("Odjezdy, spojení a vozidla na mapě")) { onChoose(AppModules.TRANSPORT) }
-            Choice(Icons.Rounded.Apps, t("Obojí"), t("Toalety i doprava")) { onChoose(AppModules.BOTH) }
+            Choice(Icons.Rounded.Wc, t("Jen toalety"), t("Bezbariérové WC s Euroklíčem")) { chosen = AppModules.TOILETS }
+            Choice(Icons.Rounded.DirectionsBus, t("Jen dopravu"), t("Odjezdy, spojení a vozidla na mapě")) { chosen = AppModules.TRANSPORT }
+            Choice(Icons.Rounded.Apps, t("Obojí"), t("Toalety i doprava")) { chosen = AppModules.BOTH }
             Text(
                 t("Přihlášení není potřeba. Přihlásit se můžete později v Nastavení."),
                 style = MaterialTheme.typography.bodyMedium,

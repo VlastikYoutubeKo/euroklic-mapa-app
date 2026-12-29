@@ -9,6 +9,25 @@ A section heading must look like `## <version> — <date>`, items are `- ` bulle
 with `[Android]` or `[iOS]` is shown only in that app (the tag is hidden); untagged bullets are shown
 in both. Keep both files in sync.
 
+## 2.0.0 — 2026-12-29
+- New navigation for the whole app: just three tabs at the bottom, Toilets, Transport and Settings. You start right on the map. Open the list of places and the search from there; favourite places are in Settings.
+- On the first start you choose what you want: toilets, transport, or both. What you turn off disappears from the app. You can change it in Settings at any time.
+- A short tour of how the app works, including the voice of the ride guide. It only starts if you say yes, and you can find it again in Settings → How the app works.
+- The place card shows the most important things first: whether you need a Euroklíč, where exactly the place is, and opening hours if we know them. The rest is under “More information”.
+- Clearer voting on whether the toilet can be unlocked. If it can't, you can pick a reason after signing in.
+- Reported problems (the key didn't work, out of order, the place isn't there) are shown on the place with a date and without the name of the person who reported them.
+- Address search shows places around that address and also works for Austria, Germany, Poland and Switzerland. If it can't find the address, it says so.
+- “Nearest toilet” never offers a key pickup point instead of a toilet.
+- Places from the NRZP Euroklíč list are marked as an official source.
+- Departures: low-floor services are marked if the operator provides that. When the server is slow, the app no longer claims you are offline.
+- [Android] Stored places appear right after the start, without waiting for the server.
+- [Android] Departures show whether a service is on time or how many minutes late it is.
+- [Android] Works better with large text and with the phone turned sideways.
+- [iOS] When you open the app or get back online, older places update by themselves, so you also see newly reported problems. Before, you had to refresh the list by hand.
+- [iOS] If the places can't be downloaded on the first start, the map says so and offers “Try again”.
+- [iOS] Stations with separate toilet opening hours now show those instead of the station hall hours.
+- [iOS] The map of the whole country no longer freezes the app when an accessibility tool reads it. When zoomed far out it reads the controls, and the places are in the List.
+
 ## 1.7.6 — 2026-12-23
 - Mapy.com map tiles are no longer stored on the phone, because their terms forbid it. Without a connection you will see the places and their details, but not the map background. Downloading an area in advance is gone, and tiles saved earlier are deleted after the update.
 - Toilet map: "Add place" has its own button.

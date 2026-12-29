@@ -15,7 +15,10 @@ import cz.euroklicmapa.data.remote.EuroklicApi
 import cz.euroklicmapa.util.nowUtcTimestamp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.osmdroid.util.GeoPoint
@@ -97,11 +100,17 @@ class EuroklicRepositoryImpl internal constructor(
     private fun near(): String? = lastKnownLocation()
         ?.let { "%.5f,%.5f".format(java.util.Locale.US, it.latitude, it.longitude) }
 
-    override fun getLocations(): Flow<List<WcLocationEntity>> =
-        dao.getLocations().onStart { refreshLocations() }
+    // Cache first: the stored places go out at once and the download runs beside them. With
+    // `onStart { refresh() }` the list stayed empty until the server answered.
+    override fun getLocations(): Flow<List<WcLocationEntity>> = channelFlow {
+        launch { refreshLocations() }
+        dao.getLocations().collect { send(it) }
+    }
 
-    override fun getPickupPoints(): Flow<List<PickupPointEntity>> =
-        dao.getPickupPoints().onStart { refreshPickupPoints() }
+    override fun getPickupPoints(): Flow<List<PickupPointEntity>> = channelFlow {
+        launch { refreshPickupPoints() }
+        dao.getPickupPoints().collect { send(it) }
+    }
 
     override fun observeLocationsSync(): Flow<Long?> =
         dao.observeLastSyncTimestamp(SyncKeys.LOCATIONS)
@@ -139,7 +148,29 @@ class EuroklicRepositoryImpl internal constructor(
     private val _refreshing = kotlinx.coroutines.flow.MutableStateFlow(true)
     override val refreshing: kotlinx.coroutines.flow.StateFlow<Boolean> = _refreshing
 
-    override suspend fun refreshLocations() {
+    /** The map asks twice at once (markers + list): the second caller waits for the running download. */
+    private class SingleRefresh {
+        private val mutex = Mutex()
+        @Volatile private var finished = 0
+
+        suspend fun run(refresh: suspend () -> Unit) {
+            val before = finished
+            mutex.withLock {
+                if (finished != before) return
+                refresh()
+                finished++
+            }
+        }
+    }
+
+    private val locationsRefresh = SingleRefresh()
+    private val pickupsRefresh = SingleRefresh()
+
+    override suspend fun refreshLocations() = locationsRefresh.run { downloadLocations() }
+
+    override suspend fun refreshPickupPoints() = pickupsRefresh.run { downloadPickupPoints() }
+
+    private suspend fun downloadLocations() {
         _refreshing.value = true
         try {
             val n = near()
@@ -151,9 +182,10 @@ class EuroklicRepositoryImpl internal constructor(
             android.util.Log.i("EuroklicRepo", "locations: fetched ${raw.size}, kept ${entities.size}")
             // Guard against a 200-but-empty response wiping a good cache.
             if (entities.isEmpty()) return
-            dao.clearLocations()
-            dao.insertLocations(entities)
+            dao.replaceLocations(entities)
             dao.updateSyncMetadata(SyncMetadataEntity(SyncKeys.LOCATIONS, System.currentTimeMillis()))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Offline-first: keep serving the cache; the UI surfaces data age from sync_metadata.
             android.util.Log.w("EuroklicRepo", "refreshLocations failed", e)
@@ -162,7 +194,7 @@ class EuroklicRepositoryImpl internal constructor(
         }
     }
 
-    override suspend fun refreshPickupPoints() {
+    private suspend fun downloadPickupPoints() {
         try {
             val n = near()
             var features = api.getPickupPoints(near = n, radiusKm = n?.let { 500 }).features
@@ -171,9 +203,10 @@ class EuroklicRepositoryImpl internal constructor(
                 .map { it.toEntity() }
                 .filter { it.latitude.isFinite() && it.longitude.isFinite() }
             if (entities.isEmpty()) return
-            dao.clearPickupPoints()
-            dao.insertPickupPoints(entities)
+            dao.replacePickupPoints(entities)
             dao.updateSyncMetadata(SyncMetadataEntity(SyncKeys.PICKUP_POINTS, System.currentTimeMillis()))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.w("EuroklicRepo", "refreshPickupPoints failed", e)
         }

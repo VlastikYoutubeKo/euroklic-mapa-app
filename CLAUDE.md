@@ -324,7 +324,7 @@ add Hilt.
   helpers that yield `NaN` for a malformed pair, which `CzSkBounds.contains` then rejects so
   the feature is dropped, not crashed). ViewModels build `GeoPoint(latitude, longitude)`.
 - `repository/EuroklicRepository` — **cache-first**. `getLocations()`/`getPickupPoints()`
-  return the Room `Flow` with `.onStart { refresh() }`; `refresh*()` fetches, then
+  emit the stored rows at once and download beside them (`channelFlow`, one shared download via `SingleRefresh`); `refresh*()` fetches, then
   `clear* + insert*` in place (skipped if the response is empty) and stamps `sync_metadata`.
   Network errors are caught (offline-first) but now `Log.w("EuroklicRepo", …)`; a success logs
   `fetched N, in CZ/SK M`. `observeLocationsSync()` exposes the last-sync epoch as a
@@ -450,7 +450,7 @@ Bottom bar on both platforms: **Toalety · Doprava · Nastavení** (`ui/componen
 toilet map, oblíbená místa from Nastavení, stop search and oblíbené zastávky from the Doprava map. `AppModules` (BOTH / TOILETS /
 TRANSPORT; `data/prefs/ModulesPrefs.kt`, iOS `AppMode.swift`) switches a part off completely; it is chosen on first run (`OnboardingScreen`, iOS
 `ModulesOnboardingView`, shown *instead of* the tabs so the map cannot ask for location first) and changed in Nastavení. Existing
-Android users skip the chooser. With transport only, `Destinations.More` is the root of `MainScreen`'s back stack.
+Android users skip the chooser. After the choice the app asks whether to show a short tour (`ui/screens/AppTour.kt`, iOS `AppTourView.swift`; again in Nastavení > Jak aplikace funguje). With transport only, `Destinations.More` is the root of `MainScreen`'s back stack.
 `active_report` (feed field, max 30 days) shows on the place card without a name; `ReportReason.isPublic` says which reasons do.
 Never tap the vote buttons or send reports while testing: they write to the live database.
 

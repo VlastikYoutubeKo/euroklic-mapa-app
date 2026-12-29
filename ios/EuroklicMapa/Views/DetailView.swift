@@ -203,7 +203,7 @@ struct DetailView: View {
     /// because it decides whether the place is usable at all.
     @ViewBuilder
     private var noteCallout: some View {
-        if let note = nonBlank(place.note) {
+        if let note = nonBlank(place.note), !Self.isSourceOnly(note) {
             VStack(alignment: .leading, spacing: 6) {
                 Label {
                     Text("Poznámka k místu").font(.subheadline.weight(.semibold))
@@ -487,7 +487,6 @@ struct DetailView: View {
                 .accessibilityAddTraits(.isHeader)
             VoteRow(myVote: myVote, voting: voting, isAid: place.isAid) { like in
                 vote(like)
-                if !like { showWhy = true }
             }
             if myVote != nil {
                 Text("Děkujeme, váš hlas pomáhá dalším lidem.").font(.subheadline)
@@ -524,6 +523,13 @@ struct DetailView: View {
             if place.access == "eurokey" {
                 Label(place.isAid ? L("K použití potřebujete Euroklíč.") : L("Zamčeno – pro vstup je nutný Euroklíč."), systemImage: "key.fill")
                     .font(.body.weight(.semibold))
+            }
+            if place.wheelchair == "yes" {
+                Label(L("Bezbariérový vstup do budovy: ano"), systemImage: "figure.roll").font(.body)
+            } else if place.wheelchair == "no" {
+                Label(L("Bezbariérový vstup do budovy: ne"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.warningText)
             }
             if place.describesPlace, let text = nonBlank(place.description) { factLine(L("Kde to je"), text) }
             if let hours = nonBlank(place.wcOpeningHours) {
@@ -621,12 +627,8 @@ struct DetailView: View {
 
     private var detailRows: [(String, String)] {
         var rows: [(String, String)] = []
-        switch place.wheelchair {
-        case "yes": rows.append((L("Budova bezbariérová"), L("Ano")))
-        case "no": rows.append((L("Budova bezbariérová"), L("Ne")))
-        case "unknown": rows.append((L("Budova bezbariérová"), L("Nevíme")))
-        default: break
-        }
+        // Yes / no is already at the top with the key and the opening hours.
+        if place.wheelchair == "unknown" { rows.append((L("Budova bezbariérová"), L("Nevíme"))) }
         if !place.describesPlace, let description = nonBlank(place.description) { rows.append((L("Popis"), prettifyDescription(description))) }
         if let address = nonBlank(place.subtitle) { rows.append((L("Oblast"), address)) }
         // Vzdálenost už říká věta pod tlačítky; tady jen když se cesta nespočítala.
@@ -711,9 +713,16 @@ struct DetailView: View {
                     if let dislikes = response.dislikes { displayDislikes = dislikes }
                     VoteMemory.save(like, for: place.id)
                     toast = ToastItem(text: like ? L("Díky, zaznamenáno jako funguje.") : L("Díky, zaznamenáno."))
+                    // Only now is "Hlas je započítaný" true.
+                    if !like { showWhy = true }
                 } else if let message = [response.message, response.error].compactMap(\.self).first(where: { !$0.isEmpty }) {
                     // e.g. "Už jste takto hlasovali." — keep the highlight and remember it
-                    VoteMemory.save(like, for: place.id)
+                    // Any other refusal is not a vote and must not be remembered as one.
+                    if message.localizedCaseInsensitiveContains("hlasoval") {
+                        VoteMemory.save(like, for: place.id)
+                    } else {
+                        myVote = previous
+                    }
                     toast = ToastItem(text: message, kind: .info)
                 } else {
                     myVote = previous
@@ -734,6 +743,12 @@ struct DetailView: View {
     }
 
     // MARK: - Helpers
+
+    /// ČD rows carry only "Zdroj: cd.cz" as a note: nothing to show as a highlighted message.
+    nonisolated static func isSourceOnly(_ note: String) -> Bool {
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.lowercased().hasPrefix("zdroj:") && text.count < 40 && !text.contains("\n")
+    }
 
     private func nonBlank(_ s: String?) -> String? {
         guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }

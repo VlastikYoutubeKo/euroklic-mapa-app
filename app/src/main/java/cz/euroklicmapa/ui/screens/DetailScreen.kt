@@ -17,6 +17,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
@@ -167,6 +170,7 @@ fun DetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
+    val askWhy by viewModel.askWhy.collectAsStateWithLifecycle()
     val voting by viewModel.voting.collectAsStateWithLifecycle()
     val myVote by viewModel.myVote.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -230,6 +234,8 @@ fun DetailScreen(
                     myVote = myVote,
                     message = message,
                     onVote = viewModel::vote,
+                    showWhy = askWhy,
+                    onWhyHandled = viewModel::onWhyHandled,
                     photoUploading = photoUploading,
                     comments = comments,
                     onAddPhoto = {
@@ -373,7 +379,9 @@ fun DetailScreen(
 
 @Composable
 private fun Hero(photoUrl: String?, isPickup: Boolean, name: String?, onPhotoClick: (() -> Unit)? = null, isAid: Boolean = false) {
-    Box(modifier = Modifier.fillMaxWidth().height(if (photoUrl.isNullOrBlank()) 168.dp else 240.dp)) {
+    // Without a photo the band only has to hold the floating back / share buttons (12 + 48 + 12 dp).
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(modifier = Modifier.fillMaxWidth().height(if (photoUrl.isNullOrBlank()) statusBar + 72.dp else 240.dp)) {
         if (!photoUrl.isNullOrBlank()) {
             AsyncImage(
                 model = photoUrl,
@@ -396,14 +404,15 @@ private fun Hero(photoUrl: String?, isPickup: Boolean, name: String?, onPhotoCli
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(top = statusBar),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (isPickup) Icons.Rounded.Directions else if (isAid) Icons.Rounded.Accessible else Icons.Rounded.Wc,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(40.dp),
                 )
             }
         }
@@ -511,6 +520,8 @@ private fun WcBody(
     myVote: Boolean?,
     message: String?,
     onVote: (Boolean) -> Unit,
+    showWhy: Boolean,
+    onWhyHandled: () -> Unit,
     photoUploading: Boolean,
     comments: List<WcComment>?,
     onAddPhoto: () -> Unit,
@@ -523,7 +534,6 @@ private fun WcBody(
 ) {
     var showPhotoViewer by remember { mutableStateOf(false) }
     var showMore by rememberSaveable { mutableStateOf(false) }
-    var showWhy by rememberSaveable { mutableStateOf(false) }
     val hasPhoto = !wc.photoUrl.isNullOrBlank()
     val isAid = isAccessAid(wc.amenity)
     Hero(
@@ -573,18 +583,15 @@ private fun WcBody(
             voting = voting,
             message = message,
             isAid = isAid,
-            onVote = { like ->
-                onVote(like)
-                if (!like) showWhy = true
-            },
+            onVote = onVote,
         )
         if (showWhy) {
             WhyNotDialog(
                 loggedIn = loggedIn,
                 sending = reportSending,
-                onPick = { reason -> onReportProblem(reason, null) { showWhy = false } },
-                onLogin = { showWhy = false; onRequestLogin() },
-                onDismiss = { showWhy = false },
+                onPick = { reason -> onReportProblem(reason, null) { onWhyHandled() } },
+                onLogin = { onWhyHandled(); onRequestLogin() },
+                onDismiss = onWhyHandled,
             )
         }
         // A11 — you're literally standing at a place that's flagged as broken: nudge a re-check.
@@ -1183,7 +1190,7 @@ private fun CommentComposer(
         OutlinedButton(
             shape = EuroklicTheme.shapes.pill,
             onClick = onRequestLogin,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text(t("Přihlásit se a přidat komentář"))
         }
@@ -1215,7 +1222,7 @@ private fun CommentComposer(
                 text = ""
             },
             enabled = canSend,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             if (posting) {
                 CircularProgressIndicator(
@@ -1385,7 +1392,7 @@ private fun CompactVoteButton(
         contentColor = if (tint == EuroklicTheme.extended.success) EuroklicTheme.extended.verifiedText
             else MaterialTheme.colorScheme.onErrorContainer,
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .semantics { this.contentDescription = contentDescription },
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1599,7 +1606,7 @@ private fun NavigateBar(
                 Button(
                     shape = EuroklicTheme.shapes.pill,
                     onClick = { onSelect(NavMode.WALKING); onClick(NavMode.WALKING) },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     colors = primaryColors,
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.DirectionsWalk, contentDescription = null)
@@ -1609,7 +1616,7 @@ private fun NavigateBar(
                 OutlinedButton(
                     shape = EuroklicTheme.shapes.pill,
                     onClick = onJourney,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(t("Spojení MHD"), style = MaterialTheme.typography.titleSmall)
                 }
@@ -1617,7 +1624,7 @@ private fun NavigateBar(
                 Button(
                     shape = EuroklicTheme.shapes.pill,
                     onClick = onJourney,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     colors = primaryColors,
                 ) {
                     Icon(Icons.Rounded.DirectionsBus, contentDescription = null)
@@ -1627,7 +1634,7 @@ private fun NavigateBar(
                 OutlinedButton(
                     shape = EuroklicTheme.shapes.pill,
                     onClick = { onClick(selected) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Icon(Icons.Rounded.Directions, contentDescription = null)
                     Spacer(Modifier.size(8.dp))

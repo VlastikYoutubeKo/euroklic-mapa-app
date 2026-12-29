@@ -111,6 +111,12 @@ class DetailViewModel(
 
     val userLocation: StateFlow<GeoPoint?> = locationRepository.lastKnown
 
+    /** Ask "Co se stalo?" — only once the server has really counted a negative vote. */
+    private val _askWhy = MutableStateFlow(false)
+    val askWhy: StateFlow<Boolean> = _askWhy.asStateFlow()
+
+    fun onWhyHandled() { _askWhy.value = false }
+
     private val _voting = MutableStateFlow(false)
     val voting: StateFlow<Boolean> = _voting.asStateFlow()
 
@@ -227,11 +233,14 @@ class DetailViewModel(
                     cz.euroklicmapa.data.analytics.Analytics.track(cz.euroklicmapa.data.analytics.AnalyticsEvent.VOTE)
                     votePrefs.setVote(id, like)
                     _message.value = if (like) t("Díky, zaznamenáno jako funguje.") else t("Díky, zaznamenáno.")
+                    if (!like) _askWhy.value = true
                 }
                 is VoteOutcome.Rejected -> {
                     // Server already had a vote from this IP — persist locally too, so a fresh
                     // process (app update, force-stop) doesn't forget it and offer to vote again.
-                    votePrefs.setVote(id, like)
+                    // Any other refusal is not a vote and must not be remembered as one.
+                    if (outcome.message.contains("hlasoval", ignoreCase = true)) votePrefs.setVote(id, like)
+                    else _myVote.value = previous
                     _message.value = outcome.message // e.g. "Už jste takto hlasovali." — keep highlight
                 }
                 VoteOutcome.Failed -> {

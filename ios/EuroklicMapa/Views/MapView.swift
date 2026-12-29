@@ -16,7 +16,7 @@ struct MapView: UIViewRepresentable {
     var onSelect: (PlaceItem?) -> Void
 
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView()
+        let map = PlacesMapView()
         map.delegate = context.coordinator
         map.showsUserLocation = true
         map.preferredConfiguration = MKStandardMapConfiguration()
@@ -103,6 +103,24 @@ struct MapView: UIViewRepresentable {
             map.setRegion(region, animated: true)
         }
         if selectedKey == nil { context.coordinator.lastSelectedKey = nil }
+        Self.updateAccessibility(map)
+    }
+
+    /// More places than this in view and UIKit needs minutes to list them for VoiceOver, with the app frozen meanwhile.
+    static let maxAccessiblePlaces = 150
+
+    /// Zoomed out over a whole country the pins are hidden from VoiceOver; the same places are in Seznam and Nejbližší WC.
+    static func updateAccessibility(_ map: MKMapView) {
+        guard let map = map as? PlacesMapView else { return }
+        let visible = map.visibleMapRect
+        let count = map.annotations.lazy
+            .filter { $0 is PlaceAnnotation && visible.contains(MKMapPoint($0.coordinate)) }
+            .prefix(maxAccessiblePlaces + 1).count
+        let hide = count > maxAccessiblePlaces
+        if map.isCrowded != hide {
+            map.isCrowded = hide
+            map.accessibilityElementsHidden = hide
+        }
     }
 
     /// Podíl výšky, který zabere sheet s detailem místa (musí sedět s `presentationDetents` v MapScreen).
@@ -196,6 +214,10 @@ struct MapView: UIViewRepresentable {
             return view
         }
 
+        func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            MapView.updateAccessibility(mapView)
+        }
+
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             if let cluster = view.annotation as? MKClusterAnnotation {
                 // Tapping a cluster drills in (Android zooms in +2 too).
@@ -217,6 +239,25 @@ struct MapView: UIViewRepresentable {
                 parent.onSelect(nil)
             }
         }
+    }
+}
+
+/// MapKit builds the list of all pins again for every single pin it reports, which freezes the app with thousands of them.
+final class PlacesMapView: MKMapView {
+    var isCrowded = false
+
+    override var accessibilityElements: [Any]? {
+        get { isCrowded ? [] : super.accessibilityElements }
+        set { super.accessibilityElements = newValue }
+    }
+
+    override var automationElements: [Any]? {
+        get { isCrowded ? [] : super.automationElements }
+        set { super.automationElements = newValue }
+    }
+
+    override func accessibilityElementCount() -> Int {
+        isCrowded ? 0 : super.accessibilityElementCount()
     }
 }
 

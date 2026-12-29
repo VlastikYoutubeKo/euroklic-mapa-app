@@ -11,6 +11,10 @@ final class PlacesStore: ObservableObject {
     @Published private(set) var pickups: [PlaceItem] = []
     @Published private(set) var lastSync: Date?
     @Published var lastError: String?
+    @Published private(set) var isRefreshing = false
+    /// The last download brought no toilets (offline, server down).
+    @Published private(set) var loadFailed = false
+    private var inFlight: Task<Void, Never>?
 
     private let api = EuroklicAPI()
     private let cacheURL: URL = {
@@ -140,19 +144,39 @@ final class PlacesStore: ObservableObject {
         }
     }
 
-    /// Combined refresh (WC + pickups concurrently). Freshness is only stamped
-    /// when at least one feed actually delivered — a total failure keeps the old
-    /// cache AND the old timestamp, so the freshness UI stays honest.
+    /// Stored places are shown at once, but after an hour new reports and closures are worth a download.
+    var needsRefresh: Bool { Self.needsRefresh(isEmpty: wc.isEmpty, lastSync: lastSync, now: Date()) }
+
+    nonisolated static func needsRefresh(isEmpty: Bool, lastSync: Date?, now: Date) -> Bool {
+        guard !isEmpty, let lastSync else { return true }
+        return abs(now.timeIntervalSince(lastSync)) > 3600
+    }
+
+    /// The map, the list and "Nejbližší WC" can ask at the same time: they share one download,
+    /// which also survives the screen that started it.
     func refreshAll(near: String?) async {
+        if let inFlight { return await inFlight.value }
+        let task = Task { await download(near: near) }
+        inFlight = task
+        isRefreshing = true
+        await task.value
+        inFlight = nil
+        isRefreshing = false
+    }
+
+    /// Combined refresh (WC + pickups concurrently). Freshness is only stamped
+    /// when the toilets actually arrived — a failure keeps the old
+    /// cache AND the old timestamp, so the freshness UI stays honest.
+    private func download(near: String?) async {
+        lastError = nil
         async let w = refreshWC(near: near)
         async let p = refreshPickups(near: near)
         let (newWc, newPp) = await (w, p)
         if !newWc.isEmpty { wc = newWc }
         if !newPp.isEmpty { pickups = newPp }
-        if !newWc.isEmpty || !newPp.isEmpty {
-            lastSync = Date()
-            persist()
-        }
+        loadFailed = newWc.isEmpty
+        if !newWc.isEmpty { lastSync = Date() }
+        if !newWc.isEmpty || !newPp.isEmpty { persist() }
     }
 
     // MARK: - Derived
@@ -192,8 +216,12 @@ final class PlacesStore: ObservableObject {
     }
 
     func nearest(to location: CLLocation, category: Category = .all) -> PlaceItem? {
-        // An aid is never offered as the nearest toilet unless the user filtered for aids.
-        flattened(category: category, userLocation: location).first { category == .aid || !$0.isAid }
+        Self.nearest(wc: wc, pickups: pickups, to: location, category: category)
+    }
+
+    /// "Nejbližší WC" never offers a key pickup point or a platform unless the user filtered for exactly that.
+    nonisolated static func nearest(wc: [PlaceItem], pickups: [PlaceItem], to location: CLLocation, category: Category) -> PlaceItem? {
+        flatten(wc: wc, pickups: pickups, category: category == .all ? .toilet : category, userLocation: location).first
     }
 
     func distance(from item: PlaceItem, to location: CLLocation) -> CLLocationDistance {

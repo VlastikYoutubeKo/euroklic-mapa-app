@@ -27,7 +27,7 @@ object RideVoicePrefs {
  * Spoken warnings like in a navigation app: lowers the music, says the sentence in Czech (or the phone's
  * language) and gives the audio back. Uses the phone's own speech engine; nothing is sent anywhere by the app.
  */
-class RideVoice(context: Context) {
+class RideVoice(context: Context, private val onUnavailable: () -> Unit = {}) {
     private val app = context.applicationContext
     private val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var ready = false
@@ -39,7 +39,10 @@ class RideVoice(context: Context) {
 
     private fun onEngineReady(status: Int) {
         ready = status == TextToSpeech.SUCCESS
-        if (!ready) return
+        if (!ready) {
+            onUnavailable()
+            return
+        }
         val czech = Locale.getDefault().language == "cs"
         val wanted = if (czech) Locale("cs", "CZ") else Locale.getDefault()
         val result = tts.setLanguage(wanted)

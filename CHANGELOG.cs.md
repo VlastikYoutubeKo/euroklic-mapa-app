@@ -7,6 +7,25 @@ a stejný soubor je zabalený i v aplikaci (Více → Co je nového; po aktualiz
 Nadpis sekce musí mít tvar `## <verze> — <datum>`, položky jsou odrážky `- `. Odrážka začínající
 `[Android]` nebo `[iOS]` se ukáže jen v dané aplikaci (značka se skryje), odrážky bez značky v obou.
 
+## 2.0.0 — 2026-12-29
+- Nové ovládání celé aplikace: dole jsou jen tři záložky, Toalety, Doprava a Nastavení. Začíná se rovnou mapou. Seznam míst a hledání otevřete z ní, oblíbená místa najdete v Nastavení.
+- Při prvním spuštění si vyberete, co chcete: toalety, dopravu, nebo obojí. Co vypnete, v aplikaci neuvidíte. Změnit to jde kdykoli v Nastavení.
+- Krátká ukázka, jak aplikace funguje, včetně hlasu průvodce během jízdy. Spustí se, jen když ji potvrdíte, a znovu ji najdete v Nastavení → Jak aplikace funguje.
+- Karta místa ukazuje nejdřív to nejdůležitější: jestli potřebujete Euroklíč, kde místo přesně je a otevírací dobu, pokud ji známe. Zbytek je pod „Více informací“.
+- Hlasování je jasnější: „Jde odemknout“ a „Nejde odemknout“. Když to nejde, můžete po přihlášení vybrat důvod.
+- Nahlášené problémy (klíč nefungoval, mimo provoz, místo tu není) se u místa ukážou s datem a bez jména toho, kdo je nahlásil.
+- Hledání adresy ukáže místa v okolí té adresy a funguje i pro Rakousko, Německo, Polsko a Švýcarsko. Když adresu nenajde, řekne to.
+- „Nejbližší WC“ už nikdy nenabídne výdejní místo klíčů místo toalety.
+- Místa ze seznamu Euroklíč NRZP jsou označená jako oficiální zdroj.
+- Odjezdy: u spojů je vidět, že jsou nízkopodlažní, pokud to dopravce uvádí. Když server odpovídá pomalu, aplikace už netvrdí, že jste offline.
+- [Android] Uložená místa se ukážou hned po spuštění, nečeká se na server.
+- [Android] Odjezdy ukazují, jestli spoj jede včas, nebo kolik minut má zpoždění.
+- [Android] Lepší ovládání s velkým písmem a s telefonem otočeným na šířku.
+- [iOS] Když aplikaci otevřete nebo se znovu připojíte k internetu, starší místa se sama aktualizují a uvidíte i nově nahlášené problémy. Dřív bylo potřeba seznam obnovit ručně.
+- [iOS] Když se místa při prvním spuštění nestáhnou, mapa to řekne a nabídne „Zkusit znovu“.
+- [iOS] U stanic s vlastní otevírací dobou WC se ukazuje ta, ne doba nádražní haly.
+- [iOS] Mapa celé republiky už nezasekne aplikaci, když ji čte nástroj pro přístupnost. Při velkém oddálení čte ovládání a místa najdete v Seznamu.
+
 ## 1.7.6 — 2026-12-23
 - Mapové podklady Mapy.com se už do telefonu neukládají, zakazují to jejich podmínky. Bez připojení proto uvidíte místa a jejich detaily, ale ne podklad mapy. Stažení mapy oblasti předem jsme odebrali a dříve uložené podklady aplikace po aktualizaci smaže.
 - Mapa toalet: „Přidat místo“ má vlastní tlačítko.

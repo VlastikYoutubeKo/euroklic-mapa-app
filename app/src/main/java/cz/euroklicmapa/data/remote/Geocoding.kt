@@ -50,12 +50,17 @@ class GeocodingRepository {
             .create(NominatimApi::class.java)
     }
 
-    suspend fun search(query: String): GeocodeResult? = try {
-        api.search(query)
-            .firstOrNull()
-            ?.let { GeocodeResult(GeoPoint(it.lat.toDouble(), it.lon.toDouble()), it.display_name) }
+    /** `success(null)` = the address does not exist, `failure` = the search itself did not work (no connection). */
+    suspend fun search(query: String): Result<GeocodeResult?> = try {
+        Result.success(
+            api.search(query)
+                .firstOrNull()
+                ?.let { GeocodeResult(GeoPoint(it.lat.toDouble(), it.lon.toDouble()), it.display_name) },
+        )
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         android.util.Log.w("Geocoding", "search failed for \"$query\"", e)
-        null
+        Result.failure(e)
     }
 }

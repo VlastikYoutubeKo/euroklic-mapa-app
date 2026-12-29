@@ -17,6 +17,15 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
+    /// Refreshes the position without ever showing the system question (for the automatic start of the map).
+    /// Returns false when the person has not allowed location (yet).
+    @discardableResult
+    func refreshIfAuthorized() -> Bool {
+        guard [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return false }
+        manager.requestLocation()
+        return true
+    }
+
     func requestAndRefresh() {
         switch manager.authorizationStatus {
         case .notDetermined:
@@ -51,7 +60,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
             // Keep whatever lastKnown we had; UI just won't re-sort.
-            if lastLocation == nil { authorizationDenied = true }
+            // No signal is not a refusal: only a real "denied" may say "allow location in Settings".
+            if (error as? CLError)?.code == .denied { authorizationDenied = true }
         }
     }
 
